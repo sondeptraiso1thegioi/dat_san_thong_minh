@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { ApiError, setAccessToken, setUnauthorizedHandler } from '../api/axiosClient';
 import { authService } from '../services/authService';
-import { AuthSession, RegisterPayload } from '../types/auth';
+import { AuthSession, RegisterPayload, UserProfile } from '../types/auth';
 import { storage } from '../utils/storage';
 
 interface AuthState {
@@ -12,6 +12,10 @@ interface AuthState {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (payload: RegisterPayload) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Cập nhật tên/email hiển thị sau khi sửa hồ sơ. */
+  updateUser: (user: UserProfile) => void;
+  /** Thay phiên sau khi đổi mật khẩu (token cũ đã hết hiệu lực). */
+  replaceSession: (session: AuthSession) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -60,6 +64,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     setAccessToken(null);
     await storage.clear();
     set({ session: null, status: 'signedOut', initializationError: null });
+  },
+
+  updateUser: (user) => set(state => (state.session
+    ? { session: { ...state.session, user: { id: user.id, name: user.name, email: user.email, role: user.role } } } : {})),
+
+  replaceSession: async (session) => {
+    await storage.write(session);
+    setAccessToken(session.accessToken);
+    set({ session, status: 'signedIn' });
   },
 }));
 

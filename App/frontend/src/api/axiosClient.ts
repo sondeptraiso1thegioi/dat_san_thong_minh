@@ -2,7 +2,8 @@ import axios from 'axios';
 import { apiBaseUrl } from './config';
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status?: number, public readonly code?: string) {
+  /** details: toàn bộ thân lỗi từ API (ví dụ 422 NEED_MORE_INFO kèm "parsed"). */
+  constructor(message: string, public readonly status?: number, public readonly code?: string, public readonly details?: unknown) {
     super(message);
     this.name = 'ApiError';
   }
@@ -39,7 +40,7 @@ axiosClient.interceptors.response.use(
         : 'Chưa kết nối được máy chủ. Vui lòng kiểm tra kết nối và thử lại.';
       const code = typeof body === 'object' && body !== null && 'code' in body
         && typeof body.code === 'string' ? body.code : undefined;
-      return Promise.reject(new ApiError(message, error.response?.status, code));
+      return Promise.reject(new ApiError(message, error.response?.status, code, body));
     }
     return Promise.reject(error);
   },

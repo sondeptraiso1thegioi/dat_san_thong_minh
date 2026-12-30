@@ -7,6 +7,23 @@ export interface UserProfile {
   role: UserRole;
 }
 
+/** Hồ sơ đầy đủ cho màn Tài khoản (GET/PATCH /api/me). */
+export interface Profile extends UserProfile {
+  phone: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  createdAt: string;
+}
+
+export interface ProfileUpdate {
+  name: string;
+  phone: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export interface SavedSession {
   accessToken: string;
   expiresAt: string;
