@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +16,8 @@ import { formatPrice, formatRelative } from '../../utils/format';
 import { statusInfo } from '../Owner/OwnerVenuesScreen';
 
 type Props = NativeStackScreenProps<RootRoutes, 'AdminVenueReview'>;
-type Action = 'approve' | 'reject' | 'hide';
+type Action = 'approve' | 'reject' | 'hide' | 'restore';
+const needsReason = (action: Action): action is 'reject' | 'hide' => action === 'reject' || action === 'hide';
 
 const quickReasons: Record<'reject' | 'hide', string[]> = {
   reject: ['Vị trí ghim trên bản đồ không khớp địa chỉ', 'Thông tin cụm sân chưa đầy đủ hoặc chưa rõ ràng', 'Bảng giá chưa hợp lý, vui lòng kiểm tra lại'],
@@ -43,6 +44,9 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Hộp thoại mờ dần khi đóng: giữ thao tác cuối để tiêu đề/nút không nhảy sang chữ khác trong lúc đó.
+  const lastAction = useRef<Action>('approve');
+  if (action) lastAction.current = action;
 
   const load = useCallback(async () => {
     setError(null);
@@ -62,17 +66,20 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
   async function confirm() {
     if (!action || !venue) return;
     const text = reason.trim();
-    if (action !== 'approve' && (text.length < 5 || text.length > 500)) {
+    if (needsReason(action) && (text.length < 5 || text.length > 500)) {
       setActionError('Nhập lý do từ 5 đến 500 ký tự để chủ sân biết cần sửa gì.');
       return;
     }
     setBusy(true);
     setActionError(null);
     try {
-      const result = await adminService.act(venue.id, action, action === 'approve' ? undefined : text);
+      const result = action === 'restore'
+        ? await adminService.restore(venue.id)
+        : await adminService.act(venue.id, action, action === 'approve' ? undefined : text);
       setVenue(result.venue);
       setAction(null);
-      setDone(action === 'approve' ? 'Đã duyệt. Cụm sân bắt đầu xuất hiện trong tìm kiếm và gợi ý của người chơi.'
+      setDone(action === 'restore' ? 'Đã khôi phục. Cụm sân hiển thị lại với người chơi và chủ sân sửa được như trước.'
+        : action === 'approve' ? 'Đã duyệt. Cụm sân bắt đầu xuất hiện trong tìm kiếm và gợi ý của người chơi.'
         : action === 'reject' ? 'Đã từ chối. Chủ sân sẽ thấy lý do trong danh sách cụm sân của họ.'
           : `Đã ẩn cụm sân. ${result.cancelledBookings} booking sắp tới đã bị hủy${result.refundsRequested ? `, ${result.refundsRequested} khoản cần hoàn tiền` : ''}.`);
     } catch (reason) {
@@ -82,6 +89,7 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
     }
   }
 
+  const shown = action ?? lastAction.current;
   const info = venue ? statusInfo[venue.status] : null;
   const activeSports = venue ? sports.filter(s => venue.courts.some(c => c.isActive && c.sport === s)) : [];
   const bands = venue ? bandsFromPrices(venue.prices) : [];
@@ -165,39 +173,41 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
             </View>
           </ScrollView>
 
-          {venue.status !== 'deleted' && (
-            <View style={styles.actions}>
-              <View style={styles.actionsInner}>
-                {venue.status === 'pending' ? <>
+          <View style={styles.actions}>
+            <View style={styles.actionsInner}>
+              {venue.status === 'deleted' ? (
+                <Pressable accessibilityRole="button" onPress={() => open('restore')} style={[styles.button, styles.approve]}><Ionicons name="refresh-outline" size={18} color={colors.white} /><Text style={styles.approveText}>Khôi phục cụm sân</Text></Pressable>
+              ) : venue.status === 'pending' ? <>
                   <Pressable accessibilityRole="button" onPress={() => open('reject')} style={[styles.button, styles.reject]}><Ionicons name="close-circle-outline" size={18} color={colors.error} /><Text style={styles.rejectText}>Từ chối</Text></Pressable>
                   <Pressable accessibilityRole="button" onPress={() => open('approve')} style={[styles.button, styles.approve]}><Ionicons name="checkmark-circle-outline" size={18} color={colors.white} /><Text style={styles.approveText}>Duyệt cụm sân</Text></Pressable>
                 </> : (
                   <Pressable accessibilityRole="button" onPress={() => open('hide')} style={[styles.button, styles.reject]}><Ionicons name="eye-off-outline" size={18} color={colors.error} /><Text style={styles.rejectText}>Ẩn cụm sân</Text></Pressable>
                 )}
-              </View>
             </View>
-          )}
+          </View>
 
           <Modal visible={action !== null} transparent animationType="fade" onRequestClose={() => setAction(null)}>
             <View style={styles.backdrop}>
               <View style={styles.dialog}>
                 <Text accessibilityRole="header" style={styles.dialogTitle}>
-                  {action === 'approve' ? 'Duyệt cụm sân?' : action === 'reject' ? 'Từ chối cụm sân' : 'Ẩn cụm sân'}
+                  {shown === 'approve' ? 'Duyệt cụm sân?' : shown === 'reject' ? 'Từ chối cụm sân' : shown === 'restore' ? 'Khôi phục cụm sân?' : 'Ẩn cụm sân'}
                 </Text>
                 <Text style={styles.dialogText}>
-                  {action === 'approve' && `"${venue.name}" sẽ xuất hiện ngay trong tìm kiếm và gợi ý của người chơi.`}
-                  {action === 'reject' && 'Chủ sân sẽ thấy lý do này, sửa lại rồi gửi duyệt lại.'}
-                  {action === 'hide' && 'Cụm sân sẽ bị ẩn khỏi người chơi và chủ sân không sửa được nữa.'}
+                  {shown === 'approve' && `"${venue.name}" sẽ xuất hiện ngay trong tìm kiếm và gợi ý của người chơi.`}
+                  {shown === 'reject' && 'Chủ sân sẽ thấy lý do này, sửa lại rồi gửi duyệt lại.'}
+                  {shown === 'hide' && 'Cụm sân sẽ bị ẩn khỏi người chơi và chủ sân không sửa được nữa.'}
+                  {shown === 'restore' && `"${venue.name}" sẽ về trạng thái Đã duyệt và hiển thị lại ngay với người chơi.`}
                 </Text>
-                {action === 'hide' && venue.upcomingBookings > 0 && (
+                {shown === 'restore' && <RestoreNote />}
+                {shown === 'hide' && venue.upcomingBookings > 0 && (
                   <View style={styles.warnBox}>
                     <Ionicons name="warning-outline" size={18} color="#7A5A10" />
                     <Text style={styles.warnBoxText}>{venue.upcomingBookings} booking sắp tới sẽ bị hủy; các booking đã thanh toán được chuyển sang chờ hoàn tiền.</Text>
                   </View>
                 )}
-                {action && action !== 'approve' && <>
+                {needsReason(shown) && <>
                   <View style={styles.chips}>
-                    {quickReasons[action].map(text => (
+                    {quickReasons[shown].map(text => (
                       <Pressable key={text} accessibilityRole="button" onPress={() => setReason(text)} style={[styles.chip, reason === text && styles.chipOn]}>
                         <Text style={[styles.chipText, reason === text && styles.chipTextOn]}>{text}</Text>
                       </Pressable>
@@ -208,8 +218,8 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
                 {!!actionError && <Text accessibilityRole="alert" style={styles.dialogError}>{actionError}</Text>}
                 <View style={styles.dialogActions}>
                   <Pressable accessibilityRole="button" disabled={busy} onPress={() => setAction(null)} style={[styles.button, styles.cancel]}><Text style={styles.cancelText}>Hủy</Text></Pressable>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => void confirm()} style={[styles.button, action === 'approve' ? styles.approve : styles.danger, busy && styles.busy]}>
-                    {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.approveText}>{action === 'approve' ? 'Duyệt' : action === 'reject' ? 'Từ chối' : 'Ẩn cụm sân'}</Text>}
+                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => void confirm()} style={[styles.button, shown === 'approve' || shown === 'restore' ? styles.approve : styles.danger, busy && styles.busy]}>
+                    {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.approveText}>{shown === 'approve' ? 'Duyệt' : shown === 'reject' ? 'Từ chối' : shown === 'restore' ? 'Khôi phục' : 'Ẩn cụm sân'}</Text>}
                   </Pressable>
                 </View>
               </View>
@@ -218,6 +228,16 @@ export default function AdminVenueReviewScreen({ navigation, route }: Props) {
         </>
       )}
     </SafeAreaView>
+  );
+}
+
+/** Dùng chung cho hộp xác nhận khôi phục ở màn danh sách và màn chi tiết. */
+export function RestoreNote() {
+  return (
+    <View style={styles.warnBox}>
+      <Ionicons name="information-circle-outline" size={18} color="#7A5A10" />
+      <Text style={styles.warnBoxText}>Các booking đã bị hủy khi ẩn sẽ không được mở lại; khoản đang chờ hoàn tiền vẫn tiếp tục hoàn.</Text>
+    </View>
   );
 }
 

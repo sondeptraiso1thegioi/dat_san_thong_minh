@@ -9,4 +9,5 @@ public interface IAdminVenueService
     Task<AdminVenueActionResult> ApproveAsync(long venueId, CancellationToken cancellationToken);
     Task<AdminVenueActionResult> RejectAsync(long venueId, string? reason, CancellationToken cancellationToken);
     Task<AdminVenueActionResult> HideAsync(long venueId, string? reason, CancellationToken cancellationToken);
+    Task<AdminVenueActionResult> RestoreAsync(long venueId, CancellationToken cancellationToken);
 }

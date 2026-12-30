@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
@@ -14,6 +14,7 @@ import { AdminVenueCounts, AdminVenueListItem } from '../../types/admin';
 import { VenueStatus } from '../../types/owner';
 import { formatRelative } from '../../utils/format';
 import { statusInfo } from '../Owner/OwnerVenuesScreen';
+import { RestoreNote } from './AdminVenueReviewScreen';
 
 type Props = CompositeScreenProps<BottomTabScreenProps<AdminTabRoutes, 'AdminVenues'>, NativeStackScreenProps<RootRoutes>>;
 
@@ -33,6 +34,10 @@ export default function AdminVenuesScreen({ navigation }: Props) {
   const [counts, setCounts] = useState<AdminVenueCounts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [restoring, setRestoring] = useState<AdminVenueListItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const load = useCallback(async (wanted: VenueStatus) => {
     setError(null);
@@ -51,6 +56,28 @@ export default function AdminVenuesScreen({ navigation }: Props) {
   function choose(next: VenueStatus) {
     setStatus(next);
     setVenues(null);
+    setDone(null);
+  }
+
+  function askRestore(venue: AdminVenueListItem) {
+    setRestoring(venue);
+    setRestoreError(null);
+  }
+
+  async function restore() {
+    if (!restoring) return;
+    setBusy(true);
+    setRestoreError(null);
+    try {
+      await adminService.restore(restoring.id);
+      setDone(`Đã khôi phục "${restoring.name}". Cụm sân đã hiển thị lại với người chơi (xem ở tab Đã duyệt).`);
+      setRestoring(null);
+      await load(status);
+    } catch (reason) {
+      setRestoreError(reason instanceof Error ? reason.message : 'Chưa khôi phục được. Vui lòng thử lại.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -81,6 +108,7 @@ export default function AdminVenuesScreen({ navigation }: Props) {
             })}
           </ScrollView>
 
+          {done && <View style={styles.done}><Ionicons name="checkmark-circle" size={18} color={colors.green} /><Text style={styles.doneText}>{done}</Text></View>}
           {!venues && !error && <View style={styles.center}><ActivityIndicator color={colors.green} /></View>}
           {error && (
             <View accessibilityRole="alert" style={styles.error}>
@@ -94,9 +122,10 @@ export default function AdminVenuesScreen({ navigation }: Props) {
 
           <View style={styles.list}>
             {venues?.map(venue => (
-              <Pressable key={venue.id} accessibilityRole="button" accessibilityLabel={`Xem xét ${venue.name}`}
+              <View key={venue.id} style={styles.card}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Xem xét ${venue.name}`}
                 onPress={() => navigation.navigate('AdminVenueReview', { venueId: venue.id })}
-                style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}>
                 <View style={styles.flex}>
                   <Text style={styles.name} numberOfLines={1}>{venue.name}</Text>
                   <View style={styles.row}><Ionicons name="location-outline" size={13} color={colors.muted} /><Text style={styles.muted} numberOfLines={1}>{venue.address}</Text></View>
@@ -114,10 +143,35 @@ export default function AdminVenuesScreen({ navigation }: Props) {
                   <Ionicons name="chevron-forward" size={16} color={colors.green} />
                 </View>
               </Pressable>
+              {venue.status === 'deleted' && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Khôi phục ${venue.name}`} onPress={() => askRestore(venue)}
+                  style={({ pressed }) => [styles.restore, pressed && styles.pressed]}>
+                  <Ionicons name="refresh-outline" size={16} color={colors.green} />
+                  <Text style={styles.restoreText}>Khôi phục</Text>
+                </Pressable>
+              )}
+              </View>
             ))}
           </View>
         </View>
       </ScrollView>
+
+      <Modal visible={restoring !== null} transparent animationType="fade" onRequestClose={() => { if (!busy) setRestoring(null); }}>
+        <View style={styles.backdrop}>
+          <View style={styles.dialog}>
+            <Text accessibilityRole="header" style={styles.dialogTitle}>Khôi phục cụm sân?</Text>
+            <Text style={styles.dialogText}>"{restoring?.name}" sẽ về trạng thái Đã duyệt và hiển thị lại ngay với người chơi; chủ sân sửa được như trước.</Text>
+            <RestoreNote />
+            {!!restoreError && <Text accessibilityRole="alert" style={styles.dialogError}>{restoreError}</Text>}
+            <View style={styles.dialogActions}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setRestoring(null)} style={[styles.dialogButton, styles.cancel]}><Text style={styles.cancelText}>Hủy</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => void restore()} style={[styles.dialogButton, styles.confirm, busy && styles.pressed]}>
+                {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.confirmText}>Khôi phục</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -150,7 +204,23 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 8, padding: 32, marginTop: 16, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D5DCCF', backgroundColor: colors.white },
   emptyText: { color: colors.muted, fontSize: 13 },
   list: { gap: 10, marginTop: 14 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E8EAE1', padding: 16 },
+  card: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E8EAE1', padding: 16 },
+  cardMain: { flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  restore: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.green, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: colors.greenLight },
+  restoreText: { color: colors.green, fontSize: 13, fontWeight: '700' },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.greenLight, marginTop: 14 },
+  doneText: { color: colors.green, fontSize: 13, flex: 1 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(20, 32, 24, 0.4)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  dialog: { width: '100%', maxWidth: 460, backgroundColor: colors.white, borderRadius: 20, padding: 22, gap: 12 },
+  dialogTitle: { color: colors.ink, fontSize: 19, fontWeight: '800' },
+  dialogText: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  dialogError: { color: colors.error, fontSize: 13 },
+  dialogActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 4 },
+  dialogButton: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 20, minWidth: 96 },
+  cancel: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  cancelText: { color: colors.ink, fontWeight: '600' },
+  confirm: { backgroundColor: colors.green },
+  confirmText: { color: colors.white, fontWeight: '700' },
   name: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   muted: { color: colors.muted, fontSize: 12, flexShrink: 1 },

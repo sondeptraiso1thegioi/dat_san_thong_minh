@@ -42,8 +42,7 @@ public sealed class AdminVenueService(IAdminVenueRepository venues, TimeProvider
     {
         var venue = await Load(venueId, cancellationToken);
         RequireStatus(venue, "pending", "Chỉ duyệt được cụm sân đang chờ duyệt.");
-        if (!venue.Courts.Any(c => c.IsActive) || venue.PriceRules.Count == 0)
-            throw new ApiException(409, "VENUE_INCOMPLETE", "Cụm sân chưa có sân con hoạt động hoặc bảng giá nên chưa duyệt được.");
+        RequireComplete(venue, "Cụm sân chưa có sân con hoạt động hoặc bảng giá nên chưa duyệt được.");
         venue.Status = "approved";
         venue.RejectReason = null;
         await venues.SaveChangesAsync(cancellationToken);
@@ -90,6 +89,27 @@ public sealed class AdminVenueService(IAdminVenueRepository venues, TimeProvider
         venue.RejectReason = text;
         await venues.SaveChangesAsync(cancellationToken);
         return new AdminVenueActionResult(ToDetail(venue, 0), bookings.Count, payments.Count);
+    }
+
+    /// <summary>
+    /// Khôi phục cụm sân đã ẩn: về "approved" (admin tự khôi phục nên coi như đã duyệt) và xóa lý do ẩn.
+    /// Không mở lại booking đã hủy hay khoản đang chờ hoàn tiền vì người chơi đã được báo hủy.
+    /// </summary>
+    public async Task<AdminVenueActionResult> RestoreAsync(long venueId, CancellationToken cancellationToken)
+    {
+        var venue = await Load(venueId, cancellationToken);
+        RequireStatus(venue, "deleted", "Chỉ khôi phục được cụm sân đang bị ẩn.");
+        RequireComplete(venue, "Cụm sân chưa có sân con hoạt động hoặc bảng giá nên chưa khôi phục được.");
+        venue.Status = "approved";
+        venue.RejectReason = null;
+        await venues.SaveChangesAsync(cancellationToken);
+        return new AdminVenueActionResult(ToDetail(venue, 0), 0, 0);
+    }
+
+    private static void RequireComplete(Venue venue, string message)
+    {
+        if (!venue.Courts.Any(c => c.IsActive) || venue.PriceRules.Count == 0)
+            throw new ApiException(409, "VENUE_INCOMPLETE", message);
     }
 
     private async Task<Venue> Load(long venueId, CancellationToken cancellationToken) =>

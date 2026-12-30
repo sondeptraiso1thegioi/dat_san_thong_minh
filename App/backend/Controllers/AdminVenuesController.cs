@@ -34,4 +34,9 @@ public sealed class AdminVenuesController(IAdminVenueService venues) : Controlle
     public async Task<ActionResult<ApiResponse<AdminVenueActionResult>>> Hide(
         long id, AdminVenueActionRequest request, CancellationToken cancellationToken) =>
         Ok(new ApiResponse<AdminVenueActionResult>(await venues.HideAsync(id, request.Reason, cancellationToken)));
+
+    /// <summary>Khôi phục cụm sân đã ẩn về "đã duyệt". Booking đã hủy lúc ẩn không được khôi phục.</summary>
+    [HttpPost("{id:long}/restore")]
+    public async Task<ActionResult<ApiResponse<AdminVenueActionResult>>> Restore(long id, CancellationToken cancellationToken) =>
+        Ok(new ApiResponse<AdminVenueActionResult>(await venues.RestoreAsync(id, cancellationToken)));
 }

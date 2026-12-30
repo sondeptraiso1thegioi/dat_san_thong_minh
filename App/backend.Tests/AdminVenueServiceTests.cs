@@ -130,6 +130,46 @@ public sealed class AdminVenueServiceTests
     }
 
     [Fact]
+    public async Task Restore_hidden_venue_back_to_approved_and_clear_reason()
+    {
+        var venue = Venue(1, "deleted");
+        venue.RejectReason = "Cụm sân đã ngừng hoạt động";
+        var repository = new FakeRepository(venue);
+        var result = await Service(repository).RestoreAsync(1, default);
+
+        Assert.Equal("approved", venue.Status);
+        Assert.Null(venue.RejectReason);
+        Assert.Equal("approved", result.Venue.Status);
+        Assert.Equal(0, result.CancelledBookings);
+        Assert.Equal(1, repository.Saves);
+    }
+
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("approved")]
+    [InlineData("rejected")]
+    public async Task Only_hidden_venue_can_be_restored(string status)
+    {
+        var repository = new FakeRepository(Venue(1, status));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Service(repository).RestoreAsync(1, default));
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("INVALID_VENUE_STATUS", error.Code);
+        Assert.Equal(0, repository.Saves);
+    }
+
+    [Fact]
+    public async Task Hidden_venue_without_price_cannot_be_restored()
+    {
+        var venue = Venue(1, "deleted");
+        venue.PriceRules.Clear();
+        var repository = new FakeRepository(venue);
+        var error = await Assert.ThrowsAsync<ApiException>(() => Service(repository).RestoreAsync(1, default));
+        Assert.Equal("VENUE_INCOMPLETE", error.Code);
+        Assert.Equal("deleted", venue.Status);
+        Assert.Equal(0, repository.Saves);
+    }
+
+    [Fact]
     public async Task Detail_reports_upcoming_bookings_for_hide_warning()
     {
         var repository = new FakeRepository(Venue(1, "approved")) { Upcoming = [Booking(10, "confirmed"), Booking(11, "pending")] };

@@ -27,4 +27,10 @@ export const adminService = {
       `/admin/venues/${encodeURIComponent(id)}/${action}`, action === 'approve' ? {} : { reason });
     return data(response.data?.data, 'Kết quả xử lý cụm sân không hợp lệ.');
   },
+
+  /** Khôi phục cụm sân đang bị ẩn về "Đã duyệt". */
+  async restore(id: string): Promise<AdminVenueActionResult> {
+    const response = await axiosClient.post<ApiResponse<AdminVenueActionResult>>(`/admin/venues/${encodeURIComponent(id)}/restore`, {});
+    return data(response.data?.data, 'Kết quả khôi phục cụm sân không hợp lệ.');
+  },
 };
