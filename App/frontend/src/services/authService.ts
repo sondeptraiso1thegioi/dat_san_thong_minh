@@ -39,6 +39,25 @@ export const authService = {
     return validateSession(response.data?.data);
   },
 
+  /** Quên mật khẩu bước 1: backend gửi mã 6 số tới email (trả cùng một câu dù email có tài khoản hay không). */
+  async forgotPassword(email: string): Promise<{ message: string; expiresInSeconds: number; resendAfterSeconds: number }> {
+    const response = await axiosClient.post<ApiResponse<{ message: string; expiresInSeconds: number; resendAfterSeconds: number }>>(
+      '/auth/forgot-password', { email: email.trim() });
+    const result = response.data?.data;
+    if (!result || typeof result.message !== 'string') throw new Error('Phản hồi gửi mã không hợp lệ.');
+    return result;
+  },
+
+  /** Quên mật khẩu bước 2: mã trong email + mật khẩu mới. */
+  async resetPassword(email: string, code: string, newPassword: string): Promise<{ message: string }> {
+    const response = await axiosClient.post<ApiResponse<{ message: string }>>('/auth/reset-password', {
+      email: email.trim(), code: code.trim(), newPassword,
+    });
+    const result = response.data?.data;
+    if (!result || typeof result.message !== 'string') throw new Error('Phản hồi đặt lại mật khẩu không hợp lệ.');
+    return result;
+  },
+
   async me(accessToken: string): Promise<UserProfile> {
     const response = await axiosClient.get<ApiResponse<UserProfile>>('/me', {
       headers: { Authorization: `Bearer ${accessToken}` },

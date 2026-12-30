@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,17 +12,22 @@ import { RootRoutes } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<RootRoutes, 'Login'>;
 
-export default function LoginScreen({ navigation }: Props) {
+export default function LoginScreen({ navigation, route }: Props) {
   const { width } = useWindowDimensions();
   const desktop = width >= 960;
   const passwordInput = useRef<TextInputInstance>(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(route.params?.email ?? '');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const signIn = useAuthStore(state => state.signIn);
   const inFlight = useRef(false);
+  // Quay lại từ màn Quên mật khẩu: điền sẵn email, xóa mật khẩu cũ.
+  const returnedEmail = route.params?.email;
+  useEffect(() => {
+    if (returnedEmail) { setEmail(returnedEmail); setPassword(''); setServerError(null); setSubmitted(false); }
+  }, [returnedEmail]);
 
   const emailError = submitted && (!email.trim() ? 'Vui lòng nhập email.'
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Email không đúng định dạng.' : '');
@@ -86,6 +91,10 @@ export default function LoginScreen({ navigation }: Props) {
 
                   <AuthField label="Email" icon="mail-outline" placeholder="Nhập địa chỉ email của bạn" keyboardType="email-address" autoComplete="email" textContentType="username" value={email} maxLength={150} editable={!submitting} onChangeText={value => { setEmail(value); setServerError(null); }} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} error={emailError || undefined} />
                   <AuthField ref={passwordInput} label="Mật khẩu" icon="lock-closed-outline" placeholder="Nhập mật khẩu" autoComplete="current-password" textContentType="password" value={password} maxLength={128} editable={!submitting} onChangeText={value => { setPassword(value); setServerError(null); }} returnKeyType="go" onSubmitEditing={() => void handleLogin()} password error={passwordError || undefined} />
+
+                  <Pressable accessibilityRole="link" disabled={submitting} onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() || undefined })} style={styles.forgot} hitSlop={6}>
+                    <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+                  </Pressable>
 
                   {!!serverError && <View accessibilityRole="alert" style={styles.serverError}><Ionicons name="alert-circle-outline" size={19} color={colors.error} /><Text style={styles.serverErrorText}>{serverError}</Text></View>}
 
@@ -158,6 +167,8 @@ const styles = StyleSheet.create({
   registerText: { color: colors.green, fontWeight: '600', fontSize: 14 },
   cardFooter: { borderTopWidth: 1, borderColor: '#F0F0E9', paddingVertical: 18, alignItems: 'center' },
   cardFooterText: { color: '#92998B', fontSize: 10 },
+  forgot: { alignSelf: 'flex-end', marginTop: -6, marginBottom: 14, paddingVertical: 2 },
+  forgotText: { color: colors.green, fontSize: 12, fontWeight: '600' },
   serverError: { backgroundColor: colors.errorBackground, borderRadius: 9, padding: 12, gap: 8, flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
   serverErrorText: { color: colors.error, fontSize: 12, lineHeight: 19, flex: 1 },
   footer: { borderTopWidth: 1, borderColor: colors.line, paddingVertical: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 15 },
