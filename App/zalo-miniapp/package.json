@@ -1,0 +1,31 @@
+{
+  "name": "sun-sport-zalo-miniapp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sun Sport - Zalo Mini App cho người chơi",
+  "type": "module",
+  "browserslist": ["Android >= 5", "IOS >= 9.3", "Chrome >= 49", "Safari >= 9.1"],
+  "scripts": {
+    "start": "vite --port 3000 --strictPort",
+    "build": "tsc --noEmit && vite build --outDir ../www --emptyOutDir",
+    "typecheck": "tsc --noEmit",
+    "deploy": "zmp deploy"
+  },
+  "dependencies": {
+    "axios": "^1.13.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.1",
+    "zmp-sdk": "^2.54.0",
+    "zmp-ui": "1.11.15-2",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.21",
+    "zmp-vite-plugin": "^1.1.6"
+  }
+}

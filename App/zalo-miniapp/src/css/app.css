@@ -1,0 +1,50 @@
+:root {
+  /* Đổi màu chủ đạo của ZaUI (mặc định xanh dương Zalo) sang xanh lá của Sun Sport. */
+  --zaui-light-color-primary: #28563D;
+  --zaui-light-button-primary-background-pressed: #1E4230;
+  --zaui-light-button-secondary-background: #EAF0E8;
+  --zaui-light-button-secondary-background-pressed: #D7E3D3;
+  --zaui-light-button-secondary-text: #28563D;
+  --zaui-light-button-secondary-icon: #28563D;
+  --zaui-light-button-tertiary-background-pressed: #EAF0E8;
+  --zaui-light-button-tertiary-text: #28563D;
+  --zaui-light-button-tertiary-icon: #28563D;
+  --zaui-light-bottom-navigation-active-color: #28563D;
+  --sun-ink: #203C2D;
+  --sun-green: #28563D;
+  --sun-green-light: #EAF0E8;
+  --sun-muted: #778076;
+  --sun-line: #E3E6DD;
+  --sun-bg: #F6F5EE;
+  --sun-error: #A93932;
+}
+body { background: var(--sun-bg); color: var(--sun-ink); }
+.shell { min-height: 100vh; }
+.shell-content { padding-bottom: 72px; }
+/* Header của ZaUI là position: fixed, chừa chỗ để nội dung không bị che. */
+.page { background: var(--sun-bg); padding-top: calc(var(--zaui-safe-area-inset-top, 0px) + 44px); }
+.content { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.center-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.center { display: flex; justify-content: center; padding: 12px; }
+.muted { color: var(--sun-muted); }
+.small { font-size: 14px; line-height: 20px; }
+.tiny { font-size: 12px; }
+.error { color: var(--sun-error); background: #FFF1ED; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.notice { background: var(--sun-green-light); color: var(--sun-green); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.link { background: none; border: none; color: var(--sun-green); text-decoration: underline; padding: 0; font-size: inherit; }
+.greeting { font-size: 20px; font-weight: 600; margin: 4px 0; }
+.section-title { font-weight: 600; margin-top: 4px; }
+.card { background: #fff; border: 1px solid var(--sun-line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.card.highlight { border-color: var(--sun-green); background: var(--sun-green-light); }
+.card-title { font-weight: 600; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.chips { display: flex; gap: 8px; }
+.chip { border: 1px solid var(--sun-line); background: #fff; color: var(--sun-ink); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.chip-active { background: var(--sun-green); border-color: var(--sun-green); color: #fff; }
+.login { min-height: 100vh; padding: 48px 20px 24px; display: flex; flex-direction: column; gap: 16px; background: var(--sun-bg); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--sun-green); color: #F7C84B; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px; }
+.brand-name { font-size: 22px; font-weight: 700; }
+.brand-sub { color: var(--sun-muted); font-size: 14px; }
+.form { display: flex; flex-direction: column; gap: 12px; }
