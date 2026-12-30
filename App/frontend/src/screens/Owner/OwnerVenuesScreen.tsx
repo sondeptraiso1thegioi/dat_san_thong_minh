@@ -99,8 +99,9 @@ export default function OwnerVenuesScreen({ navigation }: Props) {
               const info = statusInfo[venue.status];
               return (
                 <View key={venue.id} style={[styles.cell, cell]}>
+                  <View style={styles.card}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${venue.name}, ${info.label}`} onPress={() => openEditor(venue.id)}
-                    style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+                    style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}>
                     <View style={styles.cardTop}>
                       <View style={[styles.status, { backgroundColor: info.background }]}>
                         <Ionicons name={info.icon} size={13} color={info.color} />
@@ -122,6 +123,16 @@ export default function OwnerVenuesScreen({ navigation }: Props) {
                       ? <View style={styles.reason}><Text style={styles.reasonLabel}>{venue.status === 'deleted' ? 'Lý do ẩn' : 'Lý do từ chối'}</Text><Text style={styles.reasonText}>{venue.rejectReason}</Text></View>
                       : <Text style={styles.note}>{info.note}</Text>}
                   </Pressable>
+                  {venue.status === 'approved' && (
+                    <Pressable accessibilityRole="button" onPress={() => navigation.navigate('OwnerVip', { venueId: venue.id, name: venue.name })}
+                      style={({ pressed }) => [styles.vipButton, pressed && styles.pressed]}>
+                      <Ionicons name="star" size={14} color="#8A6400" />
+                      <Text style={styles.vipButtonText}>{venue.isVip ? 'Gia hạn gói VIP' : 'Nâng cấp VIP'}</Text>
+                      <View style={styles.flex} />
+                      <Ionicons name="chevron-forward" size={15} color="#8A6400" />
+                    </Pressable>
+                  )}
+                  </View>
                 </View>
               );
             })}
@@ -160,7 +171,10 @@ const styles = StyleSheet.create({
   emptyButton: { marginTop: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -7, marginTop: 14 },
   cell: { padding: 7 },
-  card: { backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E8EAE1', padding: 16, gap: 7 },
+  card: { backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E8EAE1', padding: 16, gap: 10 },
+  cardBody: { gap: 7 },
+  vipButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF5D6', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  vipButtonText: { color: '#8A6400', fontSize: 13, fontWeight: '700' },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4 },
   statusText: { fontSize: 11, fontWeight: '700' },

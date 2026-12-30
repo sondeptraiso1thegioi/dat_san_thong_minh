@@ -17,6 +17,8 @@ export interface LeafletMapProps {
   onSelect: (id: string) => void;
   /** Chạm vào bản đồ (dùng để ghim vị trí cụm sân). */
   onMapPress?: (point: { lat: number; lng: number }) => void;
+  /** Đổi giá trị này để bản đồ căn lại vào các ghim (ví dụ sau khi tìm vị trí theo địa chỉ). */
+  focusKey?: string | number;
   style?: StyleProp<ViewStyle>;
 }
 

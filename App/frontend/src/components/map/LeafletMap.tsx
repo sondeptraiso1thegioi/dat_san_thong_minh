@@ -40,14 +40,14 @@ window.ssUpdate = function (data) {
 window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready' }));
 </script></body></html>`;
 
-export default function LeafletMap({ markers, user, radiusKm, onSelect, onMapPress, style }: LeafletMapProps) {
+export default function LeafletMap({ markers, user, radiusKm, onSelect, onMapPress, focusKey, style }: LeafletMapProps) {
   const webView = useRef<WebView<{}>>(null);
   const [ready, setReady] = useState(false);
   const payload = useMemo(() => JSON.stringify({
     markers: markers.map(m => ({ ...m, html: pinHtml(m) })),
     user: user ?? null,
     radiusKm: radiusKm ?? null,
-    fitKey: JSON.stringify([markers.map(m => m.id), user, radiusKm]),
+    fitKey: JSON.stringify([markers.map(m => m.id), user, radiusKm, focusKey ?? null]),
   }), [markers, user, radiusKm]);
 
   useEffect(() => {

@@ -3,11 +3,14 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import AddressSearch from '../../components/AddressSearch';
 import LeafletMap from '../../components/map/LeafletMap';
 import { isInVietnam } from '../../components/map/types';
 import SportIcon from '../../components/SportIcon';
-import { Chip, Field, MoneyInput, PlainInput, Stepper, fromMinutes, toMinutes } from '../../components/owner/FormControls';
-import { ALL_DAYS, PriceBand, WEEKDAYS, WEEKEND, bandsFromPrices, dayShort, newKey, pricesFromBands, templateBands, validateBands } from '../../components/owner/priceBands';
+import { Chip, Field, PlainInput, Stepper, fromMinutes, toMinutes } from '../../components/owner/FormControls';
+import { newKey } from '../../components/owner/priceBands';
+import PriceGrid, { PriceGridPreview } from '../../components/owner/PriceGrid';
+import { PricingState, cellsOutside, gridHours, pricesFromPricing, pricingFromPrices, templatePricing, validatePricing } from '../../components/owner/priceGridModel';
 import { colors } from '../../constants/theme';
 import { amenityLabels, environmentLabels, sportLabels, sports } from '../../constants/sports';
 import { RootRoutes } from '../../navigation/types';
@@ -24,24 +27,26 @@ interface CourtDraft { key: string; id: string | null; sport: Sport; name: strin
 interface Form {
   name: string; address: string; lat: number | null; lng: number | null;
   openTime: string; closeTime: string; amenities: string[]; description: string;
-  courts: CourtDraft[]; bands: PriceBand[];
+  courts: CourtDraft[]; pricing: PricingState;
 }
 
 const steps = ['Thông tin', 'Sân con', 'Bảng giá', 'Xem lại'] as const;
 const emptyForm: Form = {
   name: '', address: '', lat: null, lng: null, openTime: '06:00', closeTime: '22:00', amenities: [], description: '',
-  courts: [{ key: newKey(), id: null, sport: 'badminton', name: 'Cầu lông 1', environment: 'indoor', isActive: true }], bands: [],
+  courts: [{ key: newKey(), id: null, sport: 'badminton', name: 'Cầu lông 1', environment: 'indoor', isActive: true }], pricing: {},
 };
 
 function fromDetail(v: OwnerVenueDetail): Form {
   return {
     name: v.name, address: v.address, lat: v.lat, lng: v.lng, openTime: v.openTime, closeTime: v.closeTime,
     amenities: v.amenities, description: v.description ?? '',
-    courts: v.courts.map(c => ({ key: newKey(), ...c })), bands: bandsFromPrices(v.prices),
+    courts: v.courts.map(c => ({ key: newKey(), ...c })), pricing: pricingFromPrices(v.prices),
   };
 }
 
 const activeSportsOf = (form: Form) => sports.filter(s => form.courts.some(c => c.isActive && c.sport === s));
+/** Các giờ bắt đầu nằm trọn trong giờ mở cửa: các hàng của lưới giá. */
+const hoursOf = (form: Form) => gridHours(toMinutes(form.openTime), toMinutes(form.closeTime));
 
 // Kiểm tra từng bước giống backend (OwnerVenueRules) để báo lỗi sớm; backend vẫn kiểm tra lại.
 function validateStep(step: number, form: Form): string | null {
@@ -61,7 +66,7 @@ function validateStep(step: number, form: Form): string | null {
     const duplicate = names.find((n, i) => names.indexOf(n) !== i);
     if (duplicate) return `Tên sân con "${duplicate}" bị trùng.`;
   }
-  if (step === 2) return validateBands(form.bands, activeSportsOf(form));
+  if (step === 2) return validatePricing(form.pricing, activeSportsOf(form), hoursOf(form));
   return null;
 }
 
@@ -109,7 +114,7 @@ export default function OwnerVenueEditorScreen({ navigation, route }: Props) {
       openTime: form.openTime, closeTime: form.closeTime, amenities: form.amenities,
       description: form.description.trim() || null,
       courts: form.courts.map(({ key: _key, ...court }) => court),
-      prices: pricesFromBands(form.bands, active),
+      prices: pricesFromPricing(form.pricing, active, hoursOf(form)),
     };
     setSaving(true);
     setSaveError(null);
@@ -225,6 +230,8 @@ type StepProps = { form: Form; update: (patch: Partial<Form>) => void };
 
 function InfoStep({ form, update }: StepProps) {
   const { locate, locating, error: gpsError } = useLocationStore();
+  // Tăng lên để bản đồ bay tới ghim mới (sau khi ghim theo địa chỉ hoặc vị trí hiện tại).
+  const [mapFocus, setMapFocus] = useState(0);
   const markers = useMemo(() => (form.lat !== null && form.lng !== null
     ? [{ id: 'pin', lat: form.lat, lng: form.lng, label: 'Vị trí sân', vip: false, selected: true }] : []), [form.lat, form.lng]);
   const open = toMinutes(form.openTime);
@@ -234,15 +241,16 @@ function InfoStep({ form, update }: StepProps) {
       <Text style={styles.stepTitle}>Thông tin cụm sân</Text>
       <Field label="Tên cụm sân" value={form.name} onChangeText={name => update({ name })} placeholder="Ví dụ: Sân cầu lông Xuân Thủy" maxLength={150} />
       <Field label="Địa chỉ" value={form.address} onChangeText={address => update({ address })} placeholder="Số nhà, đường, phường/quận, thành phố" maxLength={255} />
+      <AddressSearch address={form.address} onPick={r => { update({ lat: r.lat, lng: r.lng }); setMapFocus(k => k + 1); }} />
 
       <View style={styles.rowBetween}>
         <Text style={styles.label}>Vị trí trên bản đồ</Text>
-        <Pressable accessibilityRole="button" disabled={locating} onPress={async () => { const p = await locate(); if (p) update({ lat: p.lat, lng: p.lng }); }} style={styles.linkButton}>
+        <Pressable accessibilityRole="button" disabled={locating} onPress={async () => { const p = await locate(); if (p) { update({ lat: p.lat, lng: p.lng }); setMapFocus(k => k + 1); } }} style={styles.linkButton}>
           {locating ? <ActivityIndicator size="small" color={colors.green} /> : <Ionicons name="navigate-outline" size={14} color={colors.green} />}
           <Text style={styles.linkText}>Dùng vị trí hiện tại</Text>
         </Pressable>
       </View>
-      <LeafletMap markers={markers} onSelect={() => undefined} onMapPress={point => update({ lat: point.lat, lng: point.lng })} style={styles.map} />
+      <LeafletMap markers={markers} focusKey={mapFocus} onSelect={() => undefined} onMapPress={point => update({ lat: point.lat, lng: point.lng })} style={styles.map} />
       <Text style={[styles.hint, form.lat === null && styles.hintStrong, form.lat !== null && form.lng !== null && !isInVietnam(form.lat, form.lng) && styles.hintError]}>
         {gpsError ?? (form.lat !== null && form.lng !== null
           ? isInVietnam(form.lat, form.lng)
@@ -329,80 +337,78 @@ function CourtsStep({ form, update }: StepProps) {
 
 function PricesStep({ form, update }: StepProps) {
   const active = activeSportsOf(form);
-  const setBand = (key: string, patch: Partial<PriceBand>) => update({ bands: form.bands.map(b => (b.key === key ? { ...b, ...patch } : b)) });
-  const open = toMinutes(form.openTime);
-  const close = toMinutes(form.closeTime);
-  const orphan = form.bands.filter(b => !active.includes(b.sport));
+  const hours = hoursOf(form);
+  const [sport, setSport] = useState<Sport | undefined>(active[0]);
+  const [confirmTemplate, setConfirmTemplate] = useState(false);
+  useEffect(() => { if (!sport || !active.includes(sport)) setSport(active[0]); }, [active, sport]);
+  useEffect(() => setConfirmTemplate(false), [sport]);
+  if (!sport) return <Text style={styles.small}>Chưa có sân con nào đang hoạt động.</Text>;
+
+  const pricing = form.pricing[sport] ?? { tiers: [], cells: {} };
+  const setPricing = (next: typeof pricing, target: Sport = sport) => update({ pricing: { ...form.pricing, [target]: next } });
+  const painted = Object.keys(pricing.cells).length > 0;
+  const outside = cellsOutside(pricing, hours);
+  const others = active.filter(s => s !== sport);
+
+  function useTemplate() {
+    if (painted && !confirmTemplate) { setConfirmTemplate(true); return; }
+    setPricing(templatePricing(hours));
+    setConfirmTemplate(false);
+  }
+
   return (
     <>
       <Text style={styles.stepTitle}>Bảng giá theo khung giờ</Text>
-      <Text style={styles.hint}>Giá tính theo giờ cho từng môn. Mỗi khung giờ chọn các ngày áp dụng; cùng một ngày thì các khung không được chồng giờ. Giờ mở cửa: {form.openTime}–{form.closeTime}.</Text>
-      {active.map(sport => {
-        const bands = form.bands.filter(b => b.sport === sport).sort((a, b) => a.startHour - b.startHour);
-        return (
-          <View key={sport} style={styles.sportBlock}>
-            <View style={styles.rowBetween}>
-              <View style={styles.row}><SportIcon sport={sport} size={18} color={colors.green} /><Text style={styles.sportTitle}>{sportLabels[sport]}</Text></View>
-              <Pressable accessibilityRole="button" onPress={() => update({ bands: [...form.bands.filter(b => b.sport !== sport), ...templateBands(sport, open, close)] })} style={styles.linkButton}>
-                <Ionicons name="flash-outline" size={14} color={colors.green} /><Text style={styles.linkText}>Tạo nhanh: giờ thường + cao điểm</Text>
-              </Pressable>
-            </View>
-            {bands.length === 0 && <Text style={styles.small}>Chưa có khung giờ nào.</Text>}
-            {bands.map(band => (
-              <View key={band.key} style={styles.band}>
-                <View style={styles.dayRow}>
-                  {[{ label: 'Cả tuần', days: ALL_DAYS }, { label: 'T2–T6', days: WEEKDAYS }, { label: 'T7–CN', days: WEEKEND }].map(preset => (
-                    <Chip key={preset.label} label={preset.label} active={sameDays(band.days, preset.days)} onPress={() => setBand(band.key, { days: [...preset.days] })} />
-                  ))}
-                </View>
-                <View style={styles.dayRow}>
-                  {ALL_DAYS.map(day => (
-                    <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: band.days.includes(day) }}
-                      onPress={() => setBand(band.key, { days: band.days.includes(day) ? band.days.filter(d => d !== day) : [...band.days, day] })}
-                      style={[styles.day, band.days.includes(day) && styles.dayOn]}>
-                      <Text style={[styles.dayText, band.days.includes(day) && styles.dayTextOn]}>{dayShort[day]}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <View style={styles.bandRow}>
-                  <Stepper value={`${String(band.startHour).padStart(2, '0')}:00`} style={styles.hourStep}
-                    canDecrease={band.startHour > 0} canIncrease={band.startHour + 1 < band.endHour}
-                    onDecrease={() => setBand(band.key, { startHour: band.startHour - 1 })} onIncrease={() => setBand(band.key, { startHour: band.startHour + 1 })} />
-                  <Text style={styles.dash}>–</Text>
-                  <Stepper value={`${String(band.endHour).padStart(2, '0')}:00`} style={styles.hourStep}
-                    canDecrease={band.endHour - 1 > band.startHour} canIncrease={band.endHour < 24}
-                    onDecrease={() => setBand(band.key, { endHour: band.endHour - 1 })} onIncrease={() => setBand(band.key, { endHour: band.endHour + 1 })} />
-                </View>
-                <View style={styles.bandRow}>
-                  <View style={styles.flex}>
-                    <MoneyInput value={band.price} onChange={price => setBand(band.key, { price })} placeholder="Giá mỗi giờ"
-                      accessibilityLabel={`Giá ${sportLabels[sport]} ${band.startHour}:00–${band.endHour}:00`} invalid={band.price === null} />
-                  </View>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Xóa khung giờ" onPress={() => update({ bands: form.bands.filter(b => b.key !== band.key) })} style={styles.iconButton} hitSlop={6}>
-                    <Ionicons name="trash-outline" size={18} color={colors.error} />
-                  </Pressable>
-                </View>
+      <Text style={styles.hint}>Giống chọn ghế rạp phim: tạo vài mức giá, rồi tô các ô ngày × giờ bằng mức tương ứng. Giá tính cho mỗi giờ, trong giờ mở cửa {form.openTime}–{form.closeTime}.</Text>
+
+      {active.length > 1 && (
+        <View style={styles.dayRow}>
+          {active.map(s => (
+            <Chip key={s} label={sportLabels[s]} active={s === sport} onPress={() => setSport(s)}
+              icon={<SportIcon sport={s} size={15} color={s === sport ? colors.white : colors.green} />} />
+          ))}
+        </View>
+      )}
+
+      <View style={styles.sportBlock}>
+        <View style={styles.rowBetween}>
+          <View style={styles.row}><SportIcon sport={sport} size={18} color={colors.green} /><Text style={styles.sportTitle}>{sportLabels[sport]}</Text></View>
+          <Pressable accessibilityRole="button" onPress={useTemplate} style={styles.linkButton}>
+            <Ionicons name="flash-outline" size={14} color={colors.green} />
+            <Text style={styles.linkText}>{confirmTemplate ? 'Bấm lần nữa để thay bảng hiện tại' : 'Dùng mẫu: giờ thường · cao điểm 17–21h · cuối tuần'}</Text>
+          </Pressable>
+        </View>
+
+        {hours.length === 0
+          ? <Text style={styles.small}>Giờ mở cửa chưa đủ một giờ trọn vẹn. Quay lại bước Thông tin để sửa giờ mở/đóng cửa.</Text>
+          : pricing.tiers.length === 0 && !painted
+            ? (
+              <View style={styles.emptyPricing}>
+                <Ionicons name="grid-outline" size={22} color={colors.green} />
+                <Text style={styles.emptyPricingText}>Chưa có bảng giá cho môn này. Dùng mẫu gợi ý ở trên rồi nhập giá cho từng mức, hoặc tự tạo mức giá đầu tiên.</Text>
+                <Pressable accessibilityRole="button" onPress={() => setPricing({ tiers: [{ key: newKey(), name: 'Giá chung', price: null, color: 0 }], cells: {} })} style={styles.addRow}>
+                  <Ionicons name="add-circle-outline" size={18} color={colors.green} /><Text style={styles.linkText}>Tự tạo mức giá</Text>
+                </Pressable>
               </View>
-            ))}
-            <Pressable accessibilityRole="button" style={styles.addRow}
-              onPress={() => {
-                const lastEnd = Math.max(Math.ceil(open / 60), ...bands.map(b => b.endHour));
-                const start = Math.min(lastEnd, 23);
-                update({ bands: [...form.bands, { key: newKey(), sport, days: [...ALL_DAYS], startHour: start, endHour: Math.min(start + 2, 24), price: null }] });
-              }}>
-              <Ionicons name="add-circle-outline" size={18} color={colors.green} /><Text style={styles.linkText}>Thêm khung giờ</Text>
-            </Pressable>
-          </View>
-        );
-      })}
-      {orphan.length > 0 && <Text style={styles.small}>Có {orphan.length} khung giờ của môn không còn sân hoạt động; chúng sẽ không được lưu.</Text>}
+            )
+            : <PriceGrid pricing={pricing} hours={hours} onChange={next => setPricing(next)} />}
+
+        {outside > 0 && <Text style={styles.small}>{outside} ô đã tô nằm ngoài giờ mở cửa hiện tại nên sẽ không được lưu.</Text>}
+        {others.length > 0 && painted && others.map(other => (
+          <Pressable key={other} accessibilityRole="button" style={styles.addRow}
+            onPress={() => setPricing({ tiers: pricing.tiers.map(t => ({ ...t })), cells: { ...pricing.cells } }, other)}>
+            <Ionicons name="copy-outline" size={16} color={colors.green} />
+            <Text style={styles.linkText}>Chép bảng giá này sang {sportLabels[other]}</Text>
+          </Pressable>
+        ))}
+      </View>
     </>
   );
 }
 
 function ReviewStep({ form, original, identityChanged }: { form: Form; original: OwnerVenueDetail | null; identityChanged: boolean }) {
   const active = form.courts.filter(c => c.isActive);
-  const prices = pricesFromBands(form.bands, activeSportsOf(form));
+  const prices = pricesFromPricing(form.pricing, activeSportsOf(form), hoursOf(form));
   return (
     <>
       <Text style={styles.stepTitle}>Kiểm tra và gửi</Text>
@@ -420,7 +426,13 @@ function ReviewStep({ form, original, identityChanged }: { form: Form; original:
         const rows = prices.filter(p => p.sport === sport);
         const min = Math.min(...rows.map(p => p.pricePerHour));
         const max = Math.max(...rows.map(p => p.pricePerHour));
-        return <Summary key={sport} label={`Giá ${sportLabels[sport]}`} value={`${min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`}/giờ · ${rows.length} dòng giá`} />;
+        const pricing = form.pricing[sport];
+        return (
+          <View key={sport} style={styles.reviewPrices}>
+            <Summary label={`Giá ${sportLabels[sport]}`} value={`${min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`}/giờ · ${rows.length} khung giá`} />
+            {pricing && <PriceGridPreview pricing={pricing} hours={hoursOf(form)} />}
+          </View>
+        );
       })}
     </>
   );
@@ -438,8 +450,6 @@ function Note({ icon, text, warn }: { icon: React.ComponentProps<typeof Ionicons
 function Summary({ label, value }: { label: string; value: string }) {
   return <View style={styles.summary}><Text style={styles.summaryLabel}>{label}</Text><Text style={styles.summaryValue}>{value}</Text></View>;
 }
-
-const sameDays = (a: number[], b: number[]) => a.length === b.length && b.every(d => a.includes(d));
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -483,18 +493,13 @@ const styles = StyleSheet.create({
   courtOff: { opacity: 0.6, backgroundColor: '#F7F7F3' },
   courtIndex: { color: colors.ink, fontWeight: '700' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, paddingVertical: 6 },
-  sportBlock: { borderTopWidth: 1, borderColor: '#F0F1EA', paddingTop: 16, marginTop: 8 },
+  sportBlock: { borderTopWidth: 1, borderColor: '#F0F1EA', paddingTop: 16, marginTop: 8, gap: 12 },
+  emptyPricing: { alignItems: 'center', gap: 8, padding: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: '#FCFCF8' },
+  emptyPricingText: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  reviewPrices: { gap: 8 },
   sportTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  band: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12, marginTop: 12, gap: 10 },
   dayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   day: { width: 34, height: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FCFCF8' },
-  dayOn: { backgroundColor: colors.greenLight, borderColor: colors.green },
-  dayText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  dayTextOn: { color: colors.green },
-  bandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hourStep: { flex: 1 },
-  dash: { color: colors.muted },
-  iconButton: { width: 42, height: 46, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.greenLight, marginBottom: 14 },
   noteWarn: { backgroundColor: '#FFF4D6' },
   noteText: { flex: 1, color: colors.green, fontSize: 12, lineHeight: 18 },

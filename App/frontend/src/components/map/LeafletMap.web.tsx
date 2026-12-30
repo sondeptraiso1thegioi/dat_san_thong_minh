@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { DEFAULT_CENTER, LeafletMapProps, MAP_LIMITS, PIN_CSS, TILE_ATTRIBUTION, TILE_URL, pinHtml } from './types';
 
 // Web: dùng Leaflet trực tiếp trong trang (không iframe) để ô bản đồ OSM nhận đúng Referer của trang.
-export default function LeafletMap({ markers, user, radiusKm, onSelect, onMapPress, style }: LeafletMapProps) {
+export default function LeafletMap({ markers, user, radiusKm, onSelect, onMapPress, focusKey, style }: LeafletMapProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -58,7 +58,7 @@ export default function LeafletMap({ markers, user, radiusKm, onSelect, onMapPre
   }, [markers, user, radiusKm]);
 
   // Chỉ căn lại khung nhìn khi tập sân hoặc vị trí thay đổi, không phải khi chỉ đổi ghim đang chọn.
-  const fitKey = JSON.stringify([markers.map(m => m.id), user, radiusKm]);
+  const fitKey = JSON.stringify([markers.map(m => m.id), user, radiusKm, focusKey ?? null]);
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
