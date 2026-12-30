@@ -1,0 +1,15 @@
+{
+  "app": {
+    "title": "Sun Sport",
+    "textColor": "black",
+    "statusBar": "normal",
+    "leftButton": "back",
+    "actionBarHidden": false,
+    "hideAndroidBottomNavigationBar": false,
+    "hideIOSSafeAreaBottom": false,
+    "selfControlLoading": false
+  },
+  "listCSS": [],
+  "listSyncJS": [],
+  "listAsyncJS": []
+}

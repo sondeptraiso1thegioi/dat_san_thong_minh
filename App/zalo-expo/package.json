@@ -1,0 +1,14 @@
+{
+  "name": "sun-sport-zalo-expo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Đóng gói bản web của app Expo (App/frontend) thành Zalo Mini App",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "deploy": "zmp deploy --existing",
+    "deploy:testing": "zmp deploy --existing --testing"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun Sport OA (giả lập)</title>
+<style>
+  :root {
+    --zalo: #0068ff; --ink: #1f2a37; --muted: #6b7684; --line: #e3e8ef; --bg: #eef2f6;
+    --me: #dbe9ff; --green: #2f6b3f; --warn-bg: #fff6df; --warn: #7a5a10;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) { .wrap { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+  .intro { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .intro b { color: var(--ink); }
+
+  .phone { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; height: min(82vh, 760px); }
+  .bar { background: var(--zalo); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: var(--zalo); font-weight: 700; display: grid; place-items: center; flex: none; }
+  .bar .name { font-weight: 600; }
+  .bar .sub { font-size: 12px; opacity: .85; }
+  .badge { margin-left: auto; font-size: 11px; background: rgba(255,255,255,.2); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
+  .log { flex: 1; overflow-y: auto; padding: 14px; background: #e9edf2; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; }
+  .row.me { justify-content: flex-end; }
+  .bubble { max-width: 82%; padding: 9px 12px; border-radius: 14px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.05); white-space: pre-wrap; word-wrap: break-word; }
+  .row.me .bubble { background: var(--me); }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .error { background: #fde8e8; color: #9b1c1c; }
+
+  .card { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 8px; }
+  .open { display: inline-block; text-align: center; background: var(--zalo); color: #fff; text-decoration: none; font-weight: 600; padding: 9px 12px; border-radius: 10px; }
+  .qr { display: flex; gap: 10px; align-items: center; }
+  .qr img { width: 132px; height: 132px; border: 1px solid var(--line); border-radius: 8px; background: #fff; flex: none; }
+  .qr small { color: var(--muted); font-size: 12px; }
+  .link { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+
+  .composer { border-top: 1px solid var(--line); padding: 10px; display: grid; gap: 8px; background: #fff; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #f7f9fb; border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .chip:hover { border-color: var(--zalo); }
+  form { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; font: inherit; }
+  input[type=text]:focus { outline: 2px solid var(--zalo); outline-offset: 0; border-color: transparent; }
+  button { font: inherit; cursor: pointer; }
+  .send { background: var(--zalo); color: #fff; border: 0; border-radius: 999px; padding: 0 16px; font-weight: 600; }
+  .send:disabled { opacity: .5; cursor: default; }
+
+  .side { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .panel { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .panel h2 { font-size: 15px; margin: 0 0 6px; }
+  .panel p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .who { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .who code { background: #f3f5f8; padding: 2px 6px; border-radius: 6px; }
+  .ghost { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+  details { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  pre { margin: 8px 0 0; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 10px; font-size: 12px; overflow: auto; max-height: 260px; }
+  .steps { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+  .steps li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro"><b>Trang thử nghiệm, chỉ có khi backend chạy Development.</b> Giả lập khung chat giữa khách và Zalo OA “Sun Sport”: mỗi tin bạn gửi được đóng gói đúng dạng webhook <code>user_send_text</code> của Zalo rồi gửi tới backend.</div>
+
+  <section class="phone" aria-label="Khung chat OA giả lập">
+    <div class="bar">
+      <div class="avatar" aria-hidden="true">S</div>
+      <div><div class="name">Sun Sport</div><div class="sub">Official Account · thường trả lời ngay</div></div>
+      <span class="badge">OA giả lập</span>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="composer">
+      <div class="chips" id="chips"></div>
+      <form id="form">
+        <input type="text" id="text" maxlength="300" autocomplete="off" placeholder="Nhắn tin cho Sun Sport…" aria-label="Tin nhắn">
+        <button class="send" id="send" type="submit">Gửi</button>
+      </form>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>Khách đang chat</h2>
+      <p>Mỗi khách có một mã riêng (như <code>sender.id</code> của Zalo). OA nhớ những gì khách đã nói trong 30 phút.</p>
+      <div class="who">Mã khách: <code id="sender"></code> <button class="ghost" id="newGuest" type="button">Khách mới</button></div>
+    </div>
+    <div class="panel">
+      <h2>Dữ liệu gửi đi</h2>
+      <p>Để giải thích luồng: webhook khách gửi vào backend, và tin trả lời backend sẽ gửi lên API của Zalo nếu là OA thật.</p>
+      <details id="reqBox"><summary>Webhook gửi tới backend</summary><pre id="req">(chưa có)</pre></details>
+      <details id="resBox"><summary>Tin trả lời gửi lên Zalo (minh họa)</summary><pre id="res">(chưa có)</pre></details>
+      <details><summary>Backend đã hiểu</summary><pre id="und">(chưa có)</pre></details>
+    </div>
+    <div class="panel">
+      <h2>Cách thử</h2>
+      <ol class="steps">
+        <li>Nhắn như khách, ví dụ “tối mai 7 giờ đánh cầu lông”.</li>
+        <li>Đủ môn và giờ, OA gửi nút “Mở Sun Sport” kèm mã QR.</li>
+        <li>Quét QR bằng Zalo trên điện thoại (tài khoản đã <code>zmp login</code>): Mini App mở tab Gợi ý AI với yêu cầu điền sẵn.</li>
+        <li>Nhắn “làm lại” để xóa yêu cầu cũ.</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h2>Cảnh báo thời tiết</h2>
+      <p>Job tự quét 30 phút một lần các đơn sân ngoài trời trong 24 giờ tới. Bấm để quét ngay. Trời đang đẹp thì đặt <code>WeatherAlert:SimulateCondition</code> = <code>rain</code> trong appsettings.json để giả lập mưa.</p>
+      <button class="ghost" id="scanWeather" type="button">Quét cảnh báo ngay</button>
+      <pre id="scanResult" style="display:none"></pre>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const examples = ['Tối mai 7 giờ đánh cầu lông', 'tennis', '8h tối thứ bảy', 'giờ nào cũng được', 'trong 3 km', 'đặt sân bóng đá tối mai', 'mai có mưa không, nên đánh sân nào', 'làm lại'];
+  const log = document.getElementById('log');
+  const form = document.getElementById('form');
+  const input = document.getElementById('text');
+  const sendButton = document.getElementById('send');
+  const senderEl = document.getElementById('sender');
+  const parsedByLabels = { phobert: 'PhoBERT', gemini: 'Gemini', keywords: 'bộ đọc từ khóa' };
+  const intentLabels = { find_court: 'tìm sân', ask_price: 'hỏi giá', my_bookings: 'xem lịch', cancel_booking: 'hủy sân', find_players: 'ghép kèo', ask_weather: 'hỏi thời tiết', greeting: 'chào hỏi', reset: 'làm lại', out_of_scope: 'ngoài phạm vi' };
+
+  // Lưu mã khách để tải lại trang vẫn là khách đó; trình duyệt chặn lưu thì dùng tạm trong bộ nhớ.
+  function store(key, value) {
+    try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (e) { return null; }
+    return value;
+  }
+  function newSenderId() {
+    let id = '';
+    for (let i = 0; i < 16; i++) id += Math.floor(Math.random() * 10);
+    return id.replace(/^0/, '1');
+  }
+  let senderId = store('sunsport-devchat-sender') || store('sunsport-devchat-sender', newSenderId()) || newSenderId();
+  senderEl.textContent = senderId;
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function scroll() { log.scrollTop = log.scrollHeight; }
+  function addRow(mine, bubble) {
+    const row = el('div', 'row' + (mine ? ' me' : ''));
+    row.appendChild(bubble);
+    log.appendChild(row);
+    scroll();
+    return bubble;
+  }
+  function oaSays(text) { return addRow(false, el('div', 'bubble', text)); }
+
+  function renderReply(data) {
+    const bubble = oaSays(data.text);
+    const u = data.understood || {};
+    const meta = [];
+    if (data.intent) meta.push('Ý định: ' + (intentLabels[data.intent] || data.intent));
+    if (u.summary) meta.push('Đã hiểu: ' + u.summary);
+    if (data.parsedBy) meta.push('đọc bằng ' + (parsedByLabels[data.parsedBy] || data.parsedBy));
+    if (meta.length) bubble.appendChild(el('div', 'meta', meta.join(' · ')));
+    if (data.contextToken) {
+      const card = el('div', 'card');
+      if (data.launchUrl) {
+        const open = el('a', 'open', 'Mở Sun Sport');
+        open.href = data.launchUrl; open.target = '_blank'; open.rel = 'noopener';
+        card.appendChild(open);
+        const qr = el('div', 'qr');
+        const img = document.createElement('img');
+        img.alt = 'Mã QR mở Mini App Sun Sport';
+        // Ảnh QR lấy từ api.qrserver.com (giống màn thanh toán) nên cần Internet.
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=264x264&margin=8&data=' + encodeURIComponent(data.launchUrl);
+        img.addEventListener('error', function () {
+          img.replaceWith(el('div', 'warn', 'Không tải được ảnh QR (cần Internet). Bấm “Chép link” rồi gửi link sang điện thoại.'));
+        });
+        qr.appendChild(img);
+        const note = el('div');
+        note.appendChild(el('small', '', 'Quét bằng Zalo trên điện thoại để mở Mini App. Link dùng được đến ' + new Date(data.expiresAt).toLocaleString('vi-VN') + '.'));
+        const copy = el('button', 'ghost', 'Chép link');
+        copy.type = 'button';
+        copy.style.marginTop = '6px';
+        copy.addEventListener('click', function () {
+          const done = function () { copy.textContent = 'Đã chép'; setTimeout(function () { copy.textContent = 'Chép link'; }, 1500); };
+          if (navigator.clipboard) navigator.clipboard.writeText(data.launchUrl).then(done, function () { window.prompt('Chép link:', data.launchUrl); });
+          else window.prompt('Chép link:', data.launchUrl);
+        });
+        note.appendChild(el('br'));
+        note.appendChild(copy);
+        qr.appendChild(note);
+        card.appendChild(qr);
+        card.appendChild(el('div', 'link', data.launchUrl));
+      } else {
+        card.appendChild(el('div', 'warn', 'Chưa có link Mini App: dán link bản đang thử (giải mã từ QR của zmp deploy) vào Zalo:MiniAppLaunchUrl trong backend/appsettings.json, lưu file rồi nhắn lại. Mã ngữ cảnh vừa tạo: ' + data.contextToken));
+      }
+      bubble.appendChild(card);
+    }
+    document.getElementById('res').textContent = JSON.stringify(data.zaloSendMessage, null, 2);
+    document.getElementById('und').textContent = JSON.stringify(Object.assign({ step: data.step, intent: data.intent, contextToken: data.contextToken }, u), null, 2);
+    scroll();
+  }
+
+  async function send(text) {
+    text = text.trim();
+    if (!text) return;
+    addRow(true, el('div', 'bubble', text));
+    const payload = {
+      app_id: 'sun-sport-dev',
+      event_name: 'user_send_text',
+      timestamp: String(Date.now()),
+      sender: { id: senderId },
+      recipient: { id: 'sun-sport-oa' },
+      message: { msg_id: Math.random().toString(16).slice(2) + Date.now().toString(16), text: text },
+    };
+    document.getElementById('req').textContent = 'POST /api/chat-sim/webhook\n' + JSON.stringify(payload, null, 2);
+    sendButton.disabled = true;
+    try {
+      const response = await fetch('/api/chat-sim/webhook', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(function () { return null; });
+      if (!response.ok) throw new Error((body && body.message) || ('Backend trả lỗi ' + response.status + '.'));
+      renderReply(body.data);
+    } catch (error) {
+      const bubble = oaSays(error instanceof TypeError ? 'Không gọi được backend. Kiểm tra backend còn chạy không.' : error.message);
+      bubble.classList.add('error');
+    } finally {
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }
+
+  const chips = document.getElementById('chips');
+  examples.forEach(function (text) {
+    const chip = el('button', 'chip', text);
+    chip.type = 'button';
+    chip.addEventListener('click', function () { send(text); });
+    chips.appendChild(chip);
+  });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const text = input.value;
+    input.value = '';
+    send(text);
+  });
+  document.getElementById('newGuest').addEventListener('click', function () {
+    senderId = newSenderId();
+    store('sunsport-devchat-sender', senderId);
+    senderEl.textContent = senderId;
+    log.textContent = '';
+    oaSays('Chào bạn, mình là Sun Sport. Bạn muốn chơi môn gì, ngày nào, khoảng mấy giờ? Mình sẽ tìm sân trống phù hợp.');
+  });
+
+  document.getElementById('scanWeather').addEventListener('click', async function () {
+    const button = this;
+    const out = document.getElementById('scanResult');
+    button.disabled = true;
+    out.style.display = 'block';
+    out.textContent = 'Đang quét…';
+    try {
+      const response = await fetch('/api/dev/weather-alerts/scan', { method: 'POST' });
+      const body = await response.json().catch(function () { return null; });
+      if (!response.ok) throw new Error((body && body.message) || ('Backend trả lỗi ' + response.status + '.'));
+      const r = body.data;
+      out.textContent = 'Đã xét ' + r.checked + ' đơn sân ngoài trời, cảnh báo ' + r.alerted + ' đơn.\n'
+        + (r.items.length ? JSON.stringify(r.items, null, 2) : '(Không có đơn mới cần báo; đơn đã báo sẽ không báo lại.)');
+    } catch (error) {
+      out.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  oaSays('Chào bạn, mình là Sun Sport. Bạn muốn chơi môn gì, ngày nào, khoảng mấy giờ? Mình sẽ tìm sân trống phù hợp.');
+  input.focus();
+})();
+</script>
+</body>
+</html>
