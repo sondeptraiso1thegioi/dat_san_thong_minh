@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Cổng thanh toán giả lập của Sun Sport, dựa trên Cinema PaymentGateway. Không dùng gói NuGet nào. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SunSport.PaymentGateway</RootNamespace>
+  </PropertyGroup>
+</Project>
