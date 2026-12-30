@@ -1,0 +1,153 @@
+# Bộ test viết tay: KHÔNG sinh từ mẫu, cố ý dùng cách nói khác mẫu để đo khả năng hiểu câu thật.
+# Định dạng: intent<TAB>câu, nhãn viết [loại: cụm từ]. Loại: sport, date, time, radius, duration, people.
+# Quy ước gán nhãn: buổi (sáng/trưa/chiều/tối) luôn là time, "nay/mai/thứ 7" là date -> "tối mai" = [time: tối] [date: mai].
+# Môn không hỗ trợ (bóng đá, bóng chuyền...) gán [other_sport: ...]; nếu khách muốn đặt sân thì intent vẫn là find_court.
+# Nhóm thêm câu chat thật của bạn bè vào cuối file để bộ test sát thực tế hơn.
+
+find_court	[time: tối] [date: mai] [time: 7h] quận mình có sân [sport: cầu lông] nào trống ko ad
+find_court	ad ơi [date: thứ 7] này bọn em [people: 4 đứa] muốn làm vài séc [sport: cầu lông] [time: buổi chiều]
+find_court	cho e book 1 sân [sport: pickleball] [time: 6h sáng] [date: cn] nha
+find_court	[date: mai] có sân [sport: tennis] nào [radius: gần quận 7] không ạ
+find_court	tim san [sport: cau long] [radius: trong 3km] [time: toi] [date: nay]
+find_court	[date: thứ hai tuần sau] còn slot [sport: bóng bàn] [time: 18h30] không shop
+find_court	mình cần chỗ đánh [sport: pick] tầm [time: trưa] [date: mai], [radius: càng gần càng tốt]
+find_court	có sân [sport: quần vợt] nào trống [time: từ 5h tới 7h chiều] [date: hôm nay] k
+find_court	e mún đặt sân [sport: cầu] [date: t6] lúc [time: 20h] chơi [duration: 2 tiếng]
+find_court	[sport: badminton] [date: 25/12] [time: 19:00] còn ko
+find_court	[date: mai] [time: 5h chiều] nhóm [people: 6 người] đánh [sport: pickleball], sân nào [radius: gần trường] vậy
+find_court	đang ở công ty muốn kiếm sân [sport: bóng bàn] [radius: bán kính 2 cây] tan làm tầm [time: 6h]
+find_court	[sport: tennis] [date: chủ nhật] [time: sáng sớm] có không
+find_court	sân [sport: pickleball] [time: tối] [date: thứ năm] còn không em
+find_court	hello, [date: thứ bảy] tuần này mình muốn thuê sân [sport: cầu lông] [duration: 1 tiếng rưỡi] vào [time: 4 giờ chiều]
+find_court	cần 1 sân [sport: pickle ball] [date: ngày mai] [time: 9h] nha shop
+find_court	[time: 8h tối] [date: nay] có chỗ chơi [sport: ping pong] ko
+find_court	có sân [sport: tenis] [radius: quanh đây] ko b
+find_court	[date: thứ 3] [time: 7 rưỡi tối] [sport: cầu lông]
+find_court	[sport: bóng bàn]
+find_court	[sport: pickleball] nhé
+find_court	[date: mai] đi
+find_court	[time: 7h tối]
+find_court	[time: giờ nào cũng được] ạ
+find_court	[time: lúc nào cũng dc] miễn là [date: hôm nay]
+find_court	[radius: trong vòng 5km] thôi nha
+find_court	thôi đổi sang [sport: tennis] đi
+find_court	đổi qua [date: chủ nhật] được không
+find_court	ad check giúp e sân [sport: cầu lông] [date: 20/12] khung [time: 17h-19h] còn trống ko
+find_court	có sân nào trống [time: tối] [date: nay] không, môn gì cũng được
+find_court	[date: thu 7] [time: 9h sang] dat san [sport: tennis] cho minh
+find_court	dat giup minh san [sport: pickleball] [date: mai] [time: 6h chieu] [radius: gan nha] nhe
+find_court	cho tui xin sân [sport: cầu lông] trống [time: tối] [date: thứ 6]
+find_court	[date: mốt] [time: 15h] [sport: quần vợt] [people: 2 người]
+find_court	bên mình còn sân [sport: badminton] [time: trưa] [date: nay] không
+find_court	tìm giúp sân [sport: bóng bàn] [radius: dưới 4km] mở cửa [time: 21h]
+find_court	mai mốt rảnh thì chơi, giờ cứ cho xem sân [sport: pickleball] [radius: gần nhất]
+find_court	[date: ngày 31] [time: 18h] có sân [sport: cầu lông] trống không
+find_court	e ở thủ đức, muốn đánh [sport: tennis] [date: cuối tuần này] [time: sáng]
+find_court	[date: t7] [time: 2h chiều] [sport: pick] [duration: 2h] [people: 4 ng]
+find_court	sân [sport: cầu lông] [radius: 1.5km] đổ lại có ko ad
+find_court	[date: thứ sáu tuần sau] mình muốn thuê sân [sport: tennis] [duration: 90 phút]
+find_court	alo còn sân [sport: bóng bàn] không, [time: tối] [date: nay] [people: 3 ng]
+find_court	nhà mình ở [radius: gần đây], [date: mai] [time: 6h] [time: sáng sớm] muốn đánh [sport: cầu lông]
+find_court	đặt cho chị sân [sport: pickleball] [date: chủ nhật này] [time: 7h30]
+find_court	SÂN [sport: CẦU LÔNG] [time: TỐI] [date: NAY] CÒN KHÔNG
+find_court	có sân [sport: pickleball] nào [time: 10h đêm] không, đi làm về muộn
+find_court	[date: hôm nay] [time: chiều] [sport: tennis] [radius: quanh 3 km]
+find_court	cho mình 2 sân [sport: cầu lông] liền nhau [date: thứ 7] [time: 19h]
+find_court	cần sân [sport: bóng bàn] cho [people: 2 bạn] tập [time: tối] [date: mai] hihi
+find_players	[time: tối] [date: nay] thiếu [people: 1 người] đánh đôi [sport: cầu lông], ai vào không
+find_players	có ai rảnh [date: mai] [time: 6h sáng] đánh [sport: pickleball] với mình không
+find_players	nhóm mình đang thiếu [people: 2 slot] [sport: tennis] [date: chủ nhật]
+find_players	tìm bạn chơi [sport: bóng bàn] trình gà [radius: gần đây]
+find_players	có kèo [sport: pick] nào đang thiếu người ko ad
+find_players	mình mới chuyển tới, muốn tìm hội đánh [sport: cầu lông] [time: buổi tối]
+find_players	cần [people: 3 thành viên] nữa cho kèo [sport: cầu lông] [date: thứ 5] [time: 20h]
+find_players	ghép giúp e vào kèo [sport: tennis] nào đó [date: cuối tuần]
+find_players	ai đánh [sport: pickleball] [time: tối] [date: thứ 3] không, đang thiếu [people: 1 ng]
+find_players	tim nguoi danh [sport: cau long] cung [date: mai] [time: 7h toi]
+find_players	một mình thì có ghép được với nhóm khác không ạ, môn [sport: bóng bàn]
+find_players	lập team [sport: pickleball] [people: 4 người] [date: t7] ai join
+find_players	kèo [sport: tennis] [time: 5h chiều] [date: nay] còn thiếu [people: 2], inbox
+ask_price	sân [sport: cầu lông] bên mình bnhiu 1 tiếng vậy
+ask_price	giá thuê sân [sport: pickleball] [time: buổi tối] là bao nhiêu ạ
+ask_price	[sport: tennis] giờ vàng giá sao ad
+ask_price	thuê sân [sport: bóng bàn] [duration: 2 tiếng] hết nhiêu tiền
+ask_price	[date: cuối tuần] giá có tăng không shop
+ask_price	gia san [sport: pickle] bao nhieu
+ask_price	cho mình xin bảng giá đầy đủ các môn
+ask_price	[people: 4 người] chơi [sport: cầu lông] [duration: 2h] thì mỗi người góp bao nhiêu
+ask_price	sân nào rẻ rẻ [radius: gần đây] không
+ask_price	giá [time: sáng] với [time: tối] khác nhau không
+ask_price	1h sân [sport: tennis] nhiêu v
+ask_price	có giảm giá cho sinh viên không ad
+my_bookings	cho mình xem lại lịch đã đặt
+my_bookings	[date: hôm qua] mình đặt sân rồi mà sao không thấy trong app
+my_bookings	đơn sân [sport: cầu lông] [time: tối] [date: mai] của em xác nhận chưa ạ
+my_bookings	mình có đặt sân nào [date: tuần này] không nhỉ
+my_bookings	check giúp e đơn đặt sân với, chuyển khoản rồi
+my_bookings	sân mình đặt [date: thứ 7] ở địa chỉ nào ấy nhỉ
+my_bookings	xem lich dat san cua minh
+my_bookings	đơn của e bị treo ở chờ thanh toán
+my_bookings	lịch sắp tới của tôi là gì
+my_bookings	mình đã thanh toán đơn [sport: pickleball] chưa
+cancel_booking	mình muốn hủy sân [time: tối] [date: mai]
+cancel_booking	[date: mai] mưa to quá, hủy giúp em đơn [sport: tennis] với
+cancel_booking	huy don dat san [date: thu 7] giup minh
+cancel_booking	đặt nhầm sân rồi, hủy được không ad
+cancel_booking	hủy thì mất phí không
+cancel_booking	công ty có việc đột xuất, cho mình hủy lịch [time: 7h] [date: nay]
+cancel_booking	em muốn bỏ đơn [sport: cầu lông] và nhận lại tiền
+cancel_booking	hủy sân sát giờ có được hoàn tiền không ạ
+cancel_booking	k đi được nữa, cancel giùm e
+cancel_booking	tiền hoàn về tài khoản bao lâu vậy shop
+greeting	chào ad ạ
+greeting	hi shop
+greeting	alo có ai không
+greeting	ok tks nha
+greeting	cám ơn ad nhiều
+greeting	dạ em cảm ơn
+greeting	oki
+greeting	hellooo
+greeting	ok để mình xem đã
+greeting	xin chào Sun Sport
+reset	thôi làm lại đi
+reset	xóa hết yêu cầu, mình tìm lại
+reset	reset lại giúp mình
+reset	bắt đầu lại từ đầu nhé
+reset	nhập lại từ đầu
+reset	bỏ cái vừa rồi, tìm lại từ đầu
+reset	lam lai
+reset	hủy yêu cầu cũ đi
+find_court	đặt sân [other_sport: bóng đá] [time: 7h tối] [date: mai] được không
+find_court	có sân [other_sport: bóng chuyền] [radius: gần đây] không
+find_court	[date: thứ 7] mình muốn [other_sport: đá banh] [people: 7 người]
+out_of_scope	bên mình có cho thuê vợt không
+out_of_scope	mua cầu ở đâu rẻ
+ask_weather	[date: mai] trời có mưa không
+out_of_scope	ad có người yêu chưa
+out_of_scope	mình bị đau khuỷu tay khi đánh [sport: tennis] thì làm sao
+out_of_scope	không đăng nhập được app
+out_of_scope	quên mật khẩu tài khoản
+out_of_scope	ở đây có dạy [other_sport: bơi] không
+out_of_scope	review giúp mình cây vợt [sport: pickleball] này
+out_of_scope	cho xin số hotline
+out_of_scope	hôm nay bạn thế nào
+out_of_scope	viết giúp mình bài văn tả cảnh
+find_court	sân [other_sport: golf] [radius: gần đây]
+out_of_scope	hahaha
+out_of_scope	???
+out_of_scope	có tuyển nhân viên part time không ạ
+out_of_scope	tối qua xem [other_sport: bóng đá] vui ghê
+find_court	shop ơi cho thuê sân [other_sport: futsal] [time: tối] [date: thứ 6] không
+find_court	có sân [other_sport: bóng rổ] nào [radius: trong 5km] ko
+find_court	[other_sport: bong da] nha ad
+ask_price	sân [other_sport: bóng đá mini] bao nhiêu 1 trận
+ask_weather	[date: mai] mưa không ad, định đánh [sport: tennis] ngoài trời
+ask_weather	thời tiết [date: thứ 7] này sao, nên đặt sân trong nhà hay ngoài trời
+ask_weather	[time: chiều] [date: nay] nắng gắt quá chơi [sport: pickleball] chỗ nào mát
+ask_weather	dự báo [date: chủ nhật] có mưa ko
+ask_weather	tư vấn giúp e [date: mai] [time: 6h tối] nên chọn sân mái che hay ngoài trời
+ask_weather	trời này đánh [sport: cầu lông] sân nào ổn ad
+ask_weather	thoi tiet [date: ngay mai] the nao
+ask_weather	[date: hôm nay] gió mạnh không, đánh [sport: tennis] được ko
+ask_weather	sợ mưa quá, [date: t7] nên book sân gì
+ask_weather	[time: tối] [date: mai] có mưa không vậy shop
