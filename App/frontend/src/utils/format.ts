@@ -93,3 +93,43 @@ export function formatRelative(value: string, now: Date = new Date()): string {
   const p = vnParts(value);
   return `${pad(p.day)}/${pad(p.month)}/${p.year}`;
 }
+
+/** Ngày hôm nay theo giờ Việt Nam, dạng yyyy-MM-dd. */
+export function todayIso(now: Date = new Date()): string {
+  const p = vnParts(now);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+/** Cộng/trừ ngày trên chuỗi yyyy-MM-dd (không phụ thuộc múi giờ của máy). */
+export function shiftIsoDate(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days));
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/** "Hôm nay", "Hôm qua", "Ngày mai" hoặc "Thứ 6, 20/11" cho ngày yyyy-MM-dd. */
+export function formatIsoDay(iso: string, today: string = todayIso()): string {
+  if (iso === today) return 'Hôm nay';
+  if (iso === shiftIsoDate(today, -1)) return 'Hôm qua';
+  if (iso === shiftIsoDate(today, 1)) return 'Ngày mai';
+  const [y, m, d] = iso.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)).getUTCDay();
+  return `${weekdays[weekday] ?? ''}, ${pad(d ?? 1)}/${pad(m ?? 1)}`;
+}
+
+/** "dd/mm" cho ngày yyyy-MM-dd. */
+export function formatIsoShort(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+
+/** Nhãn trục tiền gọn: 0, 500k, 1,2tr. */
+export function formatAxisMoney(amount: number): string {
+  return amount === 0 ? '0' : formatShortPrice(amount);
+}
+
+/** "09/12/2026 14:30" theo giờ Việt Nam. */
+export function formatDateTime(value: string): string {
+  const p = vnParts(value);
+  return `${pad(p.day)}/${pad(p.month)}/${p.year} ${pad(p.hour)}:${pad(p.minute)}`;
+}

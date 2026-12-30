@@ -258,7 +258,7 @@ public sealed class PlayerBookingServiceTests
         At(16), At(17), 120000, holdExpiresAt, null, Now.AddMinutes(-5), paymentStatus);
 
     private static PlayerBookingService Service(FakeRepo repo, string? holdMinutes = null) =>
-        new(new FakeUsers(), repo, new FakeSettings(holdMinutes), new FixedClock(Now));
+        new(new FakeUsers(), repo, new FakeSettings(holdMinutes), new FixedClock(Now), new NoSuggestions());
 
     private static Venue VenueA()
     {
@@ -394,5 +394,11 @@ public sealed class PlayerBookingServiceTests
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class NoSuggestions : ISuggestionLogRepository
+    {
+        public Task<bool> BelongsToAsync(long logId, long userId, CancellationToken ct) => Task.FromResult(false);
+        public Task MarkChosenAsync(long logId, long userId, string chosenJson, CancellationToken ct) => Task.CompletedTask;
     }
 }

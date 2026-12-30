@@ -9,6 +9,14 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
     public async ValueTask<bool> TryHandleAsync(
         HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is Recommendation.NeedMoreInfoException needMore)
+        {
+            // 422 kèm các trường đã hiểu được, để app mở form điền tiếp (mục 7.1).
+            context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            await context.Response.WriteAsJsonAsync(new { message = needMore.Message, code = "NEED_MORE_INFO", parsed = needMore.Parsed },
+                cancellationToken);
+            return true;
+        }
         var (status, code, message) = exception switch
         {
             ApiException error => (error.StatusCode, error.Code, error.Message),

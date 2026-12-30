@@ -4,14 +4,18 @@ using DatSan.Api.Config;
 using DatSan.Api.Data;
 using DatSan.Api.DTOs;
 using DatSan.Api.Middleware;
+using DatSan.Api.Recommendation;
 using DatSan.Api.Repositories.Implements;
 using DatSan.Api.Repositories.Interface;
 using DatSan.Api.Services.Implements;
 using DatSan.Api.Services.Interface;
+using DatSan.Api.Utils;
+using DatSan.Api.ZaloChat;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -41,6 +45,62 @@ builder.Services.AddScoped<IAdminVenueRepository, AdminVenueRepository>();
 builder.Services.AddScoped<IAdminVenueService, AdminVenueService>();
 builder.Services.AddScoped<IPlayerBookingRepository, PlayerBookingRepository>();
 builder.Services.AddScoped<IPlayerBookingService, PlayerBookingService>();
+builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection("PaymentGateway"));
+builder.Services.AddHttpClient<IPaymentGatewayClient, PaymentGatewayClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IVipRepository, VipRepository>();
+builder.Services.AddScoped<IVipService, VipService>();
+builder.Services.AddScoped<IOwnerReportRepository, OwnerReportRepository>();
+builder.Services.AddScoped<IOwnerReportService, OwnerReportService>();
+builder.Services.AddScoped<IAdminFinanceRepository, AdminFinanceRepository>();
+builder.Services.AddScoped<IAdminFinanceService, AdminFinanceService>();
+builder.Services.AddScoped<IAdminStatsRepository, AdminStatsRepository>();
+builder.Services.AddScoped<IAdminStatsService, AdminStatsService>();
+builder.Services.AddScoped<IAdminRevenueRepository, AdminRevenueRepository>();
+builder.Services.AddScoped<IAdminRevenueService, AdminRevenueService>();
+builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IAccountService, AccountService>();
+// Quên mật khẩu: mã gửi qua email (SMTP trong mục Email của appsettings.Local.json), mã lưu trong bộ nhớ.
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IBookingMaintenanceRepository, BookingMaintenanceRepository>();
+builder.Services.AddHostedService<BookingMaintenanceService>();
+// Module AI gợi ý sân (Recommendation/).
+builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection("Weather"));
+builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection("Llm"));
+builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoClient>((sp, client) =>
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(sp.GetRequiredService<IOptions<WeatherOptions>>().Value.TimeoutSeconds, 2, 30)));
+builder.Services.AddHttpClient<IQueryTextParser, GeminiQueryParser>((sp, client) =>
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(sp.GetRequiredService<IOptions<LlmOptions>>().Value.TimeoutSeconds, 3, 60)));
+builder.Services.AddScoped<RecommendationRepository>();
+builder.Services.AddScoped<IRecommendationRepository>(sp => sp.GetRequiredService<RecommendationRepository>());
+builder.Services.AddScoped<ISuggestionLogRepository>(sp => sp.GetRequiredService<RecommendationRepository>());
+builder.Services.AddScoped<IWeatherForecastService, WeatherForecastService>();
+builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+builder.Services.AddScoped<IAdminSettingRepository, AdminSettingRepository>();
+builder.Services.AddScoped<IAdminSettingsService, AdminSettingsService>();
+// Tìm tọa độ theo địa chỉ (Nominatim): 1 request/giây cho cả ứng dụng, cache 1 ngày.
+builder.Services.Configure<GeocodingOptions>(builder.Configuration.GetSection("Geocoding"));
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<NominatimThrottle>();
+builder.Services.AddHttpClient<IGeocodingService, GeocodingService>((sp, client) =>
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(sp.GetRequiredService<IOptions<GeocodingOptions>>().Value.TimeoutSeconds, 3, 30)));
+// Kênh chat Zalo OA giả lập (ZaloChat/): ngữ cảnh chat lưu trong bộ nhớ, không tạo bảng.
+builder.Services.Configure<ZaloOptions>(builder.Configuration.GetSection("Zalo"));
+builder.Services.AddSingleton<IChatContextStore, MemoryChatContextStore>();
+builder.Services.AddScoped<IWeatherAdvisor, WeatherAdvisor>();
+// Cảnh báo thời tiết cho đơn sân ngoài trời + đổi sân một chạm; đánh dấu "đã gửi" lưu trong bộ nhớ, không tạo bảng.
+builder.Services.Configure<WeatherAlertOptions>(builder.Configuration.GetSection("WeatherAlert"));
+builder.Services.AddScoped<IWeatherAlertRepository, WeatherAlertRepository>();
+builder.Services.AddScoped<IWeatherAlertService, WeatherAlertService>();
+builder.Services.AddHostedService<WeatherAlertJob>();
+// Mô hình PhoBERT tự huấn luyện (ml/nlu/serve.py); Nlu:BaseUrl trống thì OA dùng Gemini/từ khóa như trước.
+builder.Services.Configure<NluOptions>(builder.Configuration.GetSection("Nlu"));
+builder.Services.AddHttpClient<INluClient, HttpNluClient>((sp, client) =>
+    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(sp.GetRequiredService<IOptions<NluOptions>>().Value.TimeoutSeconds, 1, 30)));
+builder.Services.AddScoped<IChatSimService, ChatSimService>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilter>()).ConfigureApiBehaviorOptions(options =>
@@ -49,7 +109,10 @@ builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilte
         context.ModelState.Values.SelectMany(x => x.Errors).FirstOrDefault()?.ErrorMessage
             ?? "Thông tin không hợp lệ.", "VALIDATION_ERROR"));
 });
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+// Cors:MiniAppOrigins (Zalo Mini App) tách riêng để appsettings.Local.json (do setup-local.ps1 tạo) không ghi đè mất.
+var allowedOrigins = (builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+    .Concat(builder.Configuration.GetSection("Cors:MiniAppOrigins").Get<string[]>() ?? [])
+    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
@@ -77,7 +140,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             var repository = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
             var user = await repository.FindByIdAsync(id, context.HttpContext.RequestAborted);
             if (user is null || user.Status != "active"
-                || user.Role != context.Principal?.FindFirst("role")?.Value)
+                || user.Role != context.Principal?.FindFirst("role")?.Value
+                || !PasswordStamp.Matches(context.Principal?.FindFirst(PasswordStamp.ClaimType)?.Value, user.PasswordHash, jwt.Key))
                 context.Fail("Account no longer valid");
         },
         OnChallenge = async context =>
@@ -105,12 +169,21 @@ builder.Services.AddRateLimiter(options =>
             PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
             AutoReplenishment = true
         }));
+    // Tối đa 10 lần tìm địa chỉ mỗi phút cho mỗi địa chỉ IP (máy chủ Nominatim dùng chung, không được gọi dồn).
+    // Đếm theo IP vì UseRateLimiter chạy trước UseAuthentication.
+    options.AddPolicy("geocode", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = 429;
         context.HttpContext.Response.Headers.RetryAfter = "60";
         await context.HttpContext.Response.WriteAsJsonAsync(new ApiError(
-            "Bạn thử đăng nhập quá nhiều lần. Vui lòng đợi một phút.", "TOO_MANY_ATTEMPTS"), cancellationToken);
+            "Bạn thử quá nhiều lần. Vui lòng đợi một phút rồi thử lại.", "TOO_MANY_ATTEMPTS"), cancellationToken);
     };
 });
 builder.Services.AddEndpointsApiExplorer();
@@ -153,4 +226,8 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken cancellation
         return Results.Json(new ApiError("Chưa kết nối được dữ liệu.", "DATABASE_UNAVAILABLE"), statusCode: 503);
     }
 }).AllowAnonymous();
+// Trang chat giả lập OA, chỉ có khi chạy Development: http://localhost:5100/dev-chat
+if (app.Environment.IsDevelopment())
+    app.MapGet("/dev-chat", () => Results.File(
+        Path.Combine(app.Environment.ContentRootPath, "wwwroot", "dev-chat.html"), "text/html; charset=utf-8")).AllowAnonymous();
 app.Run();

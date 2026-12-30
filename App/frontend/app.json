@@ -15,7 +15,8 @@
     "web": {
       "bundler": "metro",
       "name": "Sun Sport",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store",
@@ -28,6 +29,7 @@
       "expo-asset",
       "expo-font",
       "expo-status-bar"
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

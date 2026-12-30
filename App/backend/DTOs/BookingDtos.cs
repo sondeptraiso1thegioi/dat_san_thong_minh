@@ -21,6 +21,8 @@ public sealed class CreateBookingRequest
     public DateOnly? Date { get; init; }
     public int? StartHour { get; init; }
     public int? Hours { get; init; }
+    /// <summary>Có khi đặt từ một gợi ý AI: booking lưu source = 'ai' và ghi lựa chọn vào suggestion_logs.</summary>
+    public string? SuggestionLogId { get; init; }
 }
 
 /// <summary>Status: pending | expired (giữ chỗ đã hết hạn) | confirmed | cancelled | completed.</summary>

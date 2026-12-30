@@ -5,7 +5,7 @@ import AppTabBar, { TabConfig, WIDE_LAYOUT } from '../components/AppTabBar';
 import HomeScreen from '../screens/Player/HomeScreen';
 import SearchScreen from '../screens/Player/SearchScreen';
 import PlayerBookingsScreen from '../screens/Player/PlayerBookingsScreen';
-import { comingSoon } from '../screens/Player/ComingSoonScreen';
+import SuggestScreen from '../screens/Player/SuggestScreen';
 import AccountScreen from '../screens/Auth/AccountScreen';
 import { PlayerTabRoutes } from './types';
 
@@ -18,8 +18,6 @@ const tabs: TabConfig = {
   Bookings: { label: 'Lịch đặt', icon: 'calendar-outline', activeIcon: 'calendar' },
   Account: { label: 'Tài khoản', icon: 'person-circle-outline', activeIcon: 'person-circle' },
 };
-
-const SuggestScreen = comingSoon('Gợi ý cho bạn', 'sparkles-outline', 'Nhập nhu cầu bằng lời, nhận 5 gợi ý sân và giờ chơi kèm lý do và thời tiết.');
 
 export default function PlayerTabs() {
   const { width } = useWindowDimensions();

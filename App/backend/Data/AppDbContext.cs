@@ -10,9 +10,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<PriceRule> PriceRules => Set<PriceRule>();
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<VipPlan> VipPlans => Set<VipPlan>();
     public DbSet<VipSubscription> VipSubscriptions => Set<VipSubscription>();
     public DbSet<AiSetting> AiSettings => Set<AiSetting>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<WeatherCache> WeatherCache => Set<WeatherCache>();
+    public DbSet<SuggestionLog> SuggestionLogs => Set<SuggestionLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,6 +97,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .HasDefaultValueSql("TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00')");
         booking.HasOne(x => x.Court).WithMany().HasForeignKey(x => x.CourtId);
 
+        var plan = modelBuilder.Entity<VipPlan>();
+        plan.ToTable("vip_plans", "dbo");
+        plan.HasKey(x => x.Id);
+        plan.Property(x => x.Id).HasColumnName("id");
+        plan.Property(x => x.Name).HasColumnName("name").HasMaxLength(50);
+        plan.Property(x => x.DurationDays).HasColumnName("duration_days");
+        plan.Property(x => x.Price).HasColumnName("price");
+        plan.Property(x => x.IsActive).HasColumnName("is_active");
+
         var vip = modelBuilder.Entity<VipSubscription>();
         vip.ToTable("vip_subscriptions", "dbo");
         vip.HasKey(x => x.Id);
@@ -105,16 +117,26 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         vip.Property(x => x.Status).HasColumnName("status").HasMaxLength(10).IsUnicode(false);
         vip.Property(x => x.CreatedAt).HasColumnName("created_at").HasPrecision(3);
 
-        // Chỉ ánh xạ các cột cần cho việc đánh dấu hoàn tiền; các cột khác giữ nguyên trong DB.
+        // Các cột dùng cho thanh toán qua cổng giả lập (đặt sân và mua VIP) và hoàn tiền.
         var payment = modelBuilder.Entity<Payment>();
         payment.ToTable("payments", "dbo");
         payment.HasKey(x => x.Id);
         payment.Property(x => x.Id).HasColumnName("id");
         payment.Property(x => x.Type).HasColumnName("type").HasMaxLength(10).IsUnicode(false);
         payment.Property(x => x.BookingId).HasColumnName("booking_id");
+        payment.Property(x => x.VipSubscriptionId).HasColumnName("vip_subscription_id");
         payment.Property(x => x.Amount).HasColumnName("amount");
         payment.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsUnicode(false);
         payment.Property(x => x.PayoutStatus).HasColumnName("payout_status").HasMaxLength(10).IsUnicode(false);
+        payment.Property(x => x.CommissionRate).HasColumnName("commission_rate").HasPrecision(5, 4);
+        payment.Property(x => x.CommissionAmount).HasColumnName("commission_amount");
+        payment.Property(x => x.OwnerAmount).HasColumnName("owner_amount");
+        payment.Property(x => x.TxnRef).HasColumnName("vnp_txn_ref").HasMaxLength(100).IsUnicode(false);
+        payment.Property(x => x.TransactionNo).HasColumnName("vnp_transaction_no").HasMaxLength(100).IsUnicode(false);
+        payment.Property(x => x.ResponseCode).HasColumnName("vnp_response_code").HasMaxLength(10).IsUnicode(false);
+        payment.Property(x => x.PaidAt).HasColumnName("paid_at").HasPrecision(3);
+        payment.Property(x => x.CreatedAt).HasColumnName("created_at").HasPrecision(3)
+            .HasDefaultValueSql("TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00')");
 
         var setting = modelBuilder.Entity<AiSetting>();
         setting.ToTable("ai_settings", "dbo");
@@ -123,5 +145,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         setting.Property(x => x.Value).HasColumnName("value");
         setting.Property(x => x.Description).HasColumnName("description");
         setting.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasPrecision(3);
+
+        // Bảng phục vụ module gợi ý (Recommendation/).
+        var weather = modelBuilder.Entity<WeatherCache>();
+        weather.ToTable("weather_cache", "dbo");
+        weather.HasKey(x => new { x.VenueId, x.ForecastHour });
+        weather.Property(x => x.VenueId).HasColumnName("venue_id");
+        weather.Property(x => x.ForecastHour).HasColumnName("forecast_hour").HasPrecision(3);
+        weather.Property(x => x.RainProb).HasColumnName("rain_prob");
+        weather.Property(x => x.TempC).HasColumnName("temp_c").HasPrecision(4, 1);
+        weather.Property(x => x.WindKmh).HasColumnName("wind_kmh").HasPrecision(5, 1);
+        weather.Property(x => x.UvIndex).HasColumnName("uv_index").HasPrecision(4, 1);
+        weather.Property(x => x.FetchedAt).HasColumnName("fetched_at").HasPrecision(3);
+
+        var log = modelBuilder.Entity<SuggestionLog>();
+        log.ToTable("suggestion_logs", "dbo");
+        log.HasKey(x => x.Id);
+        log.Property(x => x.Id).HasColumnName("id");
+        log.Property(x => x.UserId).HasColumnName("user_id");
+        log.Property(x => x.Query).HasColumnName("query");
+        log.Property(x => x.ShownItems).HasColumnName("shown_items");
+        log.Property(x => x.ChosenItem).HasColumnName("chosen_item");
+        log.Property(x => x.CreatedAt).HasColumnName("created_at").HasPrecision(3)
+            .HasDefaultValueSql("TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00')");
     }
 }

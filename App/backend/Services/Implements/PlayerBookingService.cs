@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using DatSan.Api.DTOs;
 using DatSan.Api.Middleware;
 using DatSan.Api.Models;
@@ -9,7 +10,8 @@ using DatSan.Api.Utils;
 namespace DatSan.Api.Services.Implements;
 
 public sealed class PlayerBookingService(
-    IUserRepository users, IPlayerBookingRepository bookings, ISettingRepository settings, TimeProvider clock)
+    IUserRepository users, IPlayerBookingRepository bookings, ISettingRepository settings, TimeProvider clock,
+    ISuggestionLogRepository suggestions)
     : IPlayerBookingService
 {
     private static readonly string[] SportOrder = ["tennis", "pickleball", "badminton", "table_tennis"];
@@ -100,11 +102,16 @@ public sealed class PlayerBookingService(
             throw new ApiException(409, "HOLD_EXISTS",
                 "Bạn đang giữ chỗ một sân khác. Hãy thanh toán hoặc hủy chỗ đó trước khi giữ chỗ mới.");
 
+        // Đặt từ gợi ý AI: chỉ nhận nhật ký gợi ý của chính người chơi này.
+        long? suggestionLogId = long.TryParse(request.SuggestionLogId, NumberStyles.None, CultureInfo.InvariantCulture, out var logId)
+            && await suggestions.BelongsToAsync(logId, userId, cancellationToken) ? logId : null;
+
         var holdMinutes = BookingRules.ParseHoldMinutes(await settings.GetValueAsync("booking_hold_minutes", cancellationToken));
         var booking = new Booking
         {
             UserId = userId, CourtId = courtId, StartAt = start, EndAt = start.AddHours(hours),
-            Status = "pending", Price = price, Source = "manual", HoldExpiresAt = now.AddMinutes(holdMinutes),
+            Status = "pending", Price = price, Source = suggestionLogId is null ? "manual" : "ai",
+            HoldExpiresAt = now.AddMinutes(holdMinutes),
         };
         switch (await bookings.CreateHoldAsync(booking, now, cancellationToken))
         {
@@ -112,6 +119,20 @@ public sealed class PlayerBookingService(
                 throw new ApiException(409, "SLOT_TAKEN", "Khung giờ vừa có người đặt. Vui lòng chọn giờ khác.");
             case HoldResult.Busy:
                 throw new ApiException(409, "TRY_AGAIN", "Hệ thống đang bận. Vui lòng thử lại.");
+        }
+        if (suggestionLogId is long chosenLog)
+        {
+            try
+            {
+                await suggestions.MarkChosenAsync(chosenLog, userId, JsonSerializer.Serialize(new
+                {
+                    court_id = courtId, start_at = start, hours, booking_id = booking.Id,
+                }), cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // Ghi nhật ký lựa chọn chỉ phục vụ thống kê; chỗ đã giữ thì không được hỏng vì bước này.
+            }
         }
 
         return ToDto(new BookingView(
