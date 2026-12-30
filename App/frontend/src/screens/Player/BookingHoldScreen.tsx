@@ -8,7 +8,7 @@ import { colors } from '../../constants/theme';
 import { environmentLabels, sportLabels } from '../../constants/sports';
 import { RootRoutes } from '../../navigation/types';
 import { bookingService } from '../../services/bookingService';
-import { BookingDetail, BookingStatus } from '../../types/booking';
+import { BookingDetail, BookingStatus, SwitchOption, WeatherAlert, WeatherConditionCode } from '../../types/booking';
 import { formatDay, formatPrice, formatTime } from '../../utils/format';
 
 type Props = NativeStackScreenProps<RootRoutes, 'BookingHold'>;
@@ -28,9 +28,22 @@ export default function BookingHoldScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [weather, setWeather] = useState<WeatherAlert | null>(null);
+  const [switchTarget, setSwitchTarget] = useState<SwitchOption | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
   // Lệch giữa đồng hồ máy chủ và thiết bị, để đếm ngược theo giờ máy chủ.
   const skew = useRef(0);
   const [now, setNow] = useState(Date.now());
+
+  // Thời tiết lúc chơi (chỉ đơn sân ngoài trời sắp tới); lỗi thì bỏ qua, không chặn màn chi tiết.
+  const loadWeather = useCallback(async (detail: BookingDetail) => {
+    if (detail.environment !== 'outdoor' || (detail.status !== 'confirmed' && detail.status !== 'pending')) {
+      setWeather(null);
+      return;
+    }
+    try { setWeather(await bookingService.getWeather(detail.id)); } catch { setWeather(null); }
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -39,12 +52,37 @@ export default function BookingHoldScreen({ navigation, route }: Props) {
       skew.current = Date.parse(result.serverNow) - Date.now();
       setNow(Date.now());
       setBooking(result);
+      void loadWeather(result);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Chưa tải được thông tin giữ chỗ.');
     }
-  }, [bookingId]);
+  }, [bookingId, loadWeather]);
+
+  async function switchCourt(option: SwitchOption) {
+    setSwitching(true);
+    setError(null);
+    try {
+      const updated = await bookingService.switchCourt(bookingId, option.courtId);
+      setBooking(updated);
+      setSwitchTarget(null);
+      setSwitchedTo(`${option.courtName} (${environmentLabels[option.environment].toLowerCase()})`);
+      void loadWeather(updated);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Chưa đổi được sân. Vui lòng thử lại.');
+      // Sân vừa bị người khác đặt: tải lại danh sách sân còn trống.
+      if (booking) void loadWeather(booking);
+    } finally {
+      setSwitching(false);
+    }
+  }
 
   useEffect(() => { void load(); }, [load]);
+  // Quay lại từ màn Thanh toán thì tải lại để thấy trạng thái mới (đã xác nhận, thanh toán thất bại...).
+  const focusedOnce = useRef(false);
+  useEffect(() => navigation.addListener('focus', () => {
+    if (focusedOnce.current) void load();
+    focusedOnce.current = true;
+  }), [navigation, load]);
 
   const counting = booking?.status === 'pending' && !!booking.holdExpiresAt;
   useEffect(() => {
@@ -137,15 +175,28 @@ export default function BookingHoldScreen({ navigation, route }: Props) {
               </View>
             </View>
 
+            {!!switchedTo && (
+              <View style={styles.switched}>
+                <Ionicons name="checkmark-circle" size={18} color={colors.green} />
+                <Text style={styles.switchedText}>Đã đổi sang {switchedTo}. Giá và giờ chơi giữ nguyên.</Text>
+              </View>
+            )}
+
+            {!!weather && (status === 'confirmed' || status === 'pending') && (
+              <WeatherCard weather={weather} target={switchTarget} switching={switching}
+                onPick={option => setSwitchTarget(option)} onCancel={() => setSwitchTarget(null)}
+                onConfirm={option => void switchCourt(option)} />
+            )}
+
             {!!error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
 
             {status === 'pending' && (
               <View style={styles.actions}>
-                <Pressable accessibilityRole="button" disabled style={[styles.primary, styles.disabled]}>
+                <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Payment', { bookingId: booking.id })} style={styles.primary}>
                   <Ionicons name="card-outline" size={18} color={colors.white} />
                   <Text style={styles.primaryText}>Thanh toán {formatPrice(booking.price)}</Text>
                 </Pressable>
-                <Text style={styles.note}>Cổng thanh toán mô phỏng sẽ được tích hợp ở bước tiếp theo. Hiện bạn có thể hủy chỗ đang giữ.</Text>
+                <Text style={styles.note}>Thanh toán qua mã QR (cổng thanh toán giả lập). Sân chỉ được xác nhận sau khi thanh toán xong.</Text>
               </View>
             )}
 
@@ -189,6 +240,70 @@ export default function BookingHoldScreen({ navigation, route }: Props) {
         </ScrollView>
       )}
     </SafeAreaView>
+  );
+}
+
+const weatherIcons: Record<WeatherConditionCode, IconName> = {
+  rain: 'rainy-outline', hot: 'sunny-outline', windy: 'cloudy-outline', nice: 'partly-sunny-outline', unknown: 'help-circle-outline',
+};
+
+function WeatherCard({ weather, target, switching, onPick, onCancel, onConfirm }: {
+  weather: WeatherAlert;
+  target: SwitchOption | null;
+  switching: boolean;
+  onPick: (option: SwitchOption) => void;
+  onCancel: () => void;
+  onConfirm: (option: SwitchOption) => void;
+}) {
+  const metrics = [
+    weather.rainProb !== null ? `Mưa ${Math.round(weather.rainProb)}%` : null,
+    weather.tempC !== null ? `${Math.round(weather.tempC)}°C` : null,
+    weather.windKmh !== null ? `Gió ${Math.round(weather.windKmh)} km/h` : null,
+    weather.uvIndex !== null && weather.uvIndex >= 3 ? `UV ${Math.round(weather.uvIndex)}` : null,
+  ].filter((m): m is string => m !== null);
+
+  if (!weather.alert) {
+    return (
+      <View style={styles.weatherCalm}>
+        <Ionicons name={weatherIcons[weather.condition]} size={18} color={colors.green} />
+        <Text style={styles.weatherCalmText}>{weather.message}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.weather} accessibilityRole="alert">
+      <View style={styles.weatherHead}>
+        <Ionicons name={weatherIcons[weather.condition]} size={24} color="#7A5A10" />
+        <Text style={styles.weatherTitle}>{weather.title}</Text>
+      </View>
+      <Text style={styles.weatherText}>{weather.message}</Text>
+      {metrics.length > 0 && (
+        <View style={styles.metrics}>{metrics.map(m => <Text key={m} style={styles.metric}>{m}</Text>)}</View>
+      )}
+      {weather.options.map(option => {
+        const picked = target?.courtId === option.courtId;
+        return picked ? (
+          <View key={option.courtId} style={styles.switchConfirm}>
+            <Text style={styles.weatherText}>Đổi sang {option.courtName} ({environmentLabels[option.environment].toLowerCase()})? Giá và giờ chơi giữ nguyên.</Text>
+            <View style={styles.confirmButtons}>
+              <Pressable accessibilityRole="button" disabled={switching} onPress={onCancel} style={[styles.secondary, styles.flex]}>
+                <Text style={styles.secondaryText}>Không</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={switching} onPress={() => onConfirm(option)}
+                style={[styles.primary, styles.flex, switching && styles.disabled]}>
+                {switching ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>Xác nhận đổi</Text>}
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable key={option.courtId} accessibilityRole="button" disabled={switching} onPress={() => onPick(option)} style={styles.switchButton}>
+            <Ionicons name={option.environment === 'indoor' ? 'home-outline' : 'umbrella-outline'} size={17} color={colors.green} />
+            <Text style={styles.switchText}>Đổi sang {option.courtName} · {environmentLabels[option.environment].toLowerCase()}</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.green} />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -246,4 +361,18 @@ const styles = StyleSheet.create({
   confirmText: { color: colors.error, fontSize: 13, lineHeight: 19 },
   confirmButtons: { flexDirection: 'row', gap: 10 },
   errorText: { color: colors.error, textAlign: 'center', fontSize: 13 },
+  weather: { backgroundColor: '#FFF4D6', borderRadius: 16, borderWidth: 1, borderColor: '#F1DCA0', padding: 15, gap: 10 },
+  weatherHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  weatherTitle: { color: '#7A5A10', fontSize: 16, fontWeight: '800', flex: 1 },
+  weatherText: { color: '#5E4610', fontSize: 13, lineHeight: 19 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metric: { backgroundColor: colors.white, color: '#5E4610', fontSize: 12, fontWeight: '700', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 10 },
+  switchButton: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.white, borderRadius: 12, borderWidth: 1, borderColor: colors.green, paddingVertical: 12, paddingHorizontal: 14 },
+  switchText: { color: colors.green, fontSize: 14, fontWeight: '700', flex: 1 },
+  switchConfirm: { backgroundColor: colors.white, borderRadius: 12, padding: 12, gap: 10 },
+  flex: { flex: 1 },
+  weatherCalm: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: '#E8EAE1', padding: 12 },
+  weatherCalmText: { color: colors.muted, fontSize: 13, lineHeight: 18, flex: 1 },
+  switched: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.greenLight, borderRadius: 14, padding: 12 },
+  switchedText: { color: colors.green, fontSize: 13, fontWeight: '700', flex: 1, lineHeight: 18 },
 });

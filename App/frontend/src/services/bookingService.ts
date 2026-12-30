@@ -1,6 +1,6 @@
 import axiosClient from '../api/axiosClient';
 import { ApiResponse } from '../types/auth';
-import { BookingDetail, BookingListResponse, BookingListView, CreateHoldInput, VenueDetail } from '../types/booking';
+import { BookingDetail, BookingListResponse, BookingListView, CreateHoldInput, PlayerWeatherAlert, VenueDetail, WeatherAlert } from '../types/booking';
 
 function data<T>(value: T | undefined | null, message: string): T {
   if (value === undefined || value === null) throw new Error(message);
@@ -50,6 +50,25 @@ export const bookingService = {
   async cancelBooking(id: string): Promise<BookingDetail> {
     const response = await axiosClient.post<ApiResponse<BookingDetail>>(`${bookingPath(id)}/cancel`);
     return data(response.data?.data, 'Kết quả hủy không hợp lệ.');
+  },
+
+  /** Thời tiết lúc chơi của đơn sân ngoài trời; null nếu không áp dụng (sân có mái che, đã qua giờ...). */
+  async getWeather(id: string): Promise<WeatherAlert | null> {
+    const response = await axiosClient.get<ApiResponse<WeatherAlert | null>>(`${bookingPath(id)}/weather`);
+    return response.data?.data ?? null;
+  },
+
+  /** Banner Trang chủ: các đơn sân ngoài trời sắp tới gặp mưa / nắng nóng / gió mạnh. */
+  async getWeatherAlerts(): Promise<PlayerWeatherAlert[]> {
+    const response = await axiosClient.get<ApiResponse<PlayerWeatherAlert[]>>('/player/weather-alerts');
+    const list = response.data?.data;
+    return Array.isArray(list) ? list : [];
+  },
+
+  /** Đổi sang sân có mái che / trong nhà cùng cụm, cùng giờ, giữ nguyên giá. */
+  async switchCourt(id: string, courtId: string): Promise<BookingDetail> {
+    const response = await axiosClient.post<ApiResponse<BookingDetail>>(`${bookingPath(id)}/switch-court`, { courtId });
+    return data(response.data?.data, 'Kết quả đổi sân không hợp lệ.');
   },
 
   /** Tương thích với các màn cũ đang gọi tên cancelHold. */
